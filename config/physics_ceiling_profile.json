@@ -1,0 +1,85 @@
+{
+  "schema_version": "1.0",
+  "physics_timestep_s": 0.0001,
+  "control_window_s": 0.05,
+  "substeps_per_window": 500,
+  "initialization_s": 1.7610861999855842,
+  "warmup_windows": 2,
+  "measured_windows": 10,
+  "uninstrumented_full_loop": {
+    "samples_s": [
+      0.3819313000130933,
+      0.7823860000062268,
+      0.8765402999997605,
+      0.8287187999812886,
+      0.7502655000134837,
+      0.7863533000054304,
+      0.835703899996588,
+      1.0946363999973983,
+      0.8443400999822188,
+      0.8714737999835052
+    ],
+    "mean_s": 0.8052349399978993,
+    "stddev_s": 0.16712884552694202,
+    "median_s": 0.8322113499889383,
+    "p95_s": 1.0946363999973983,
+    "min_s": 0.3819313000130933,
+    "max_s": 1.0946363999973983
+  },
+  "instrumented_full_loop": {
+    "samples_s": [
+      0.8957677999860607,
+      0.86547759998939,
+      1.0877086000109557,
+      0.8613890999986324,
+      1.134178600012092,
+      0.8395551999856252,
+      0.8790907000075094,
+      0.9695837999752257,
+      0.9997697999933735,
+      0.9249027000041679
+    ],
+    "mean_s": 0.9457423899963032,
+    "stddev_s": 0.09558128340134625,
+    "median_s": 0.9103352499951143,
+    "p95_s": 1.134178600012092,
+    "min_s": 0.8395551999856252,
+    "max_s": 1.134178600012092
+  },
+  "component_mean_per_window_s": {
+    "observation": 0.21896080008591526,
+    "controller": 0.5881027501425706,
+    "apply_action": 0.013592500158119946,
+    "mujoco_step": 0.12052546009945217
+  },
+  "unattributed_python_and_timing_overhead_mean_per_window_s": 0.004560879510245286,
+  "native_mujoco_fraction_of_uninstrumented_full_loop": 0.1496773849626627,
+  "theoretical_best_ratio_if_only_python_side_were_free": 0.41485010684665513,
+  "observed_full_loop_ratio": 0.06209367914428855,
+  "notes": [
+    "Component wrappers are diagnostic and add timing overhead.",
+    "The native fraction uses mj_step measured inside the real controlled loop.",
+    "The theoretical ratio is a ceiling, not an expected compiled-controller result."
+  ],
+  "restored_state_native_mujoco_only": {
+    "samples_s": [
+      0.060345200006850064,
+      0.07563860001391731,
+      0.11097660000086762,
+      0.0600673999870196,
+      0.060528699978021905,
+      0.11222139999154024,
+      0.08457370000542141,
+      0.06090330000733957,
+      0.0995178000011947,
+      0.11487420002231374
+    ],
+    "mean_s": 0.08396469000144861,
+    "stddev_s": 0.022372104871508283,
+    "median_s": 0.08010615000966936,
+    "p95_s": 0.11487420002231374,
+    "min_s": 0.0600673999870196,
+    "max_s": 0.11487420002231374
+  },
+  "restored_state_native_ceiling_ratio": 0.5954884130357341
+}
