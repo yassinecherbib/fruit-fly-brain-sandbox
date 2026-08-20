@@ -12,13 +12,23 @@ class FlyGymVNCProxy:
 
     label = "FlyGym hybrid VNC/leg-pattern proxy"
 
-    def __init__(self, *, seed: int = 0, physics_timestep_s: float = 0.0005) -> None:
+    def __init__(
+        self,
+        *,
+        seed: int = 0,
+        physics_timestep_s: float = 0.0001,
+        allow_experimental_physics_timestep: bool = False,
+        vision_render_height_px: int | None = None,
+        vision_render_width_px: int | None = None,
+        allow_experimental_vision_resolution: bool = False,
+    ) -> None:
         try:
             import mujoco as mj
             from flygym import Simulation
             from flygym.anatomy import BodySegment, ContactBodiesPreset
             from flygym.compose import FlatGroundWorld
             from flygym.utils.math import Rotation3D
+            from flygym.vision.retina import Retina
             from flygym_demo.complex_terrain import (
                 HybridTurningController,
                 LocomotionAction,
@@ -54,9 +64,34 @@ class FlyGymVNCProxy:
             bodysegs_with_ground_contact=ContactBodiesPreset.TIBIA_TARSUS_ONLY,
             add_ground_contact_sensors=False,
         )
-        if not 0.0001 <= float(physics_timestep_s) <= 0.001:
-            raise ValueError("physics timestep must be between 0.1 and 1.0 ms")
+        if not 0.0001 <= float(physics_timestep_s) <= 0.002:
+            raise ValueError("physics timestep must be between 0.1 and 2.0 ms")
+        if (
+            float(physics_timestep_s) > 0.0001
+            and not allow_experimental_physics_timestep
+        ):
+            raise ValueError(
+                "physics timesteps above FlyGym's official 0.1 ms reference are "
+                "experimental and failed this project's gait/contact validation"
+            )
         simulation = Simulation(world, timestep=float(physics_timestep_s))
+        if (vision_render_height_px is None) != (vision_render_width_px is None):
+            raise ValueError("vision render height and width must be supplied together")
+        if vision_render_height_px is not None and vision_render_width_px is not None:
+            if not allow_experimental_vision_resolution:
+                raise ValueError(
+                    "reduced vision resolutions are experimental and failed this "
+                    "project's native sensory-trace fidelity gate"
+                )
+            height = int(vision_render_height_px)
+            width = int(vision_render_width_px)
+            if height < 24 or width < 32:
+                raise ValueError("vision render resolution must be at least 24x32 pixels")
+            # FlyGym constructs its eye renderer lazily from Retina.nrows/ncols.
+            # Supplying smaller dimensions retains FlyGym's camera placement,
+            # scene masks, and fisheye transform while avoiding a 512x450 render
+            # that this application immediately reduces to 24x32 features.
+            simulation.retina = Retina(nrows=height, ncols=width)
         steps = PreprogrammedSteps()
         dof_order = fly.get_actuated_jointdofs_order("position")
         controller = HybridTurningController(
@@ -81,6 +116,14 @@ class FlyGymVNCProxy:
             "flygym_demo.complex_terrain", fromlist=["HybridControllerObservation"]
         ).HybridControllerObservation
         self._thorax_idx = fly.get_bodysegs_order().index(BodySegment("c_thorax"))
+        self._contact_segments = tuple(
+            BodySegment(f"{leg}_tarsus5")
+            for leg in ("lf", "lm", "lh", "rf", "rm", "rh")
+        )
+        self._contact_body_indices = np.asarray(
+            [fly.get_bodysegs_order().index(segment) for segment in self._contact_segments],
+            dtype=np.intp,
+        )
         threat_body_id = mj.mj_name2id(
             simulation.mj_model, mj.mjtObj.mjOBJ_BODY, "visual_threat_body"
         )
@@ -93,6 +136,17 @@ class FlyGymVNCProxy:
         position = self._position()
         self._last_position = position
         self._heading = 0.0
+        self._vision_feature_maps: dict[
+            tuple[int, int, int, int],
+            tuple[np.ndarray, np.ndarray, np.ndarray],
+        ] = {}
+
+    @property
+    def vision_render_shape(self) -> tuple[int, int]:
+        retina = self._sim.retina
+        if retina is None:
+            return (512, 450)
+        return int(retina.nrows), int(retina.ncols)
 
     @property
     def physics_timestep_s(self) -> float:
@@ -136,18 +190,133 @@ class FlyGymVNCProxy:
             self._sim.step()
         return self.telemetry(float(window_s))
 
-    def capture_compound_eye(
-        self, threat_x_mm: float, threat_y_mm: float, threat_size_deg: float
-    ) -> np.ndarray:
-        """Render the moving threat through FlyGym's two eye cameras."""
+    def physics_diagnostics(self) -> dict[str, np.ndarray | float | int | bool]:
+        """Return validation-only kinematics and ground-contact diagnostics."""
 
+        positions = np.asarray(
+            self._sim.get_body_positions(self._fly.name), dtype=float
+        )
+        rotations = np.asarray(
+            self._sim.get_body_rotations(self._fly.name), dtype=float
+        )
+        joint_angles = np.asarray(
+            self._sim.get_joint_angles(self._fly.name), dtype=float
+        )
+        joint_velocities = np.asarray(
+            self._sim.get_joint_velocities(self._fly.name), dtype=float
+        )
+        contact_forces = np.asarray(
+            self._sim.get_bodysegment_contact_forces(
+                self._fly.name, list(self._contact_segments), ground_only=True
+            ),
+            dtype=float,
+        )
+        ncon = int(self._sim.mj_data.ncon)
+        minimum_contact_distance = (
+            float(np.min(self._sim.mj_data.contact.dist[:ncon])) if ncon else 0.0
+        )
+        finite = bool(
+            np.isfinite(self._sim.mj_data.qpos).all()
+            and np.isfinite(self._sim.mj_data.qvel).all()
+            and np.isfinite(self._sim.mj_data.qacc).all()
+        )
+        return {
+            "finite": finite,
+            "thorax_position_mm": positions[self._thorax_idx].copy(),
+            "thorax_quaternion": rotations[self._thorax_idx].copy(),
+            "tarsus_positions_mm": positions[self._contact_body_indices].copy(),
+            "joint_angles_rad": joint_angles.copy(),
+            "joint_velocities_rad_s": joint_velocities.copy(),
+            "ground_contact_forces": contact_forces,
+            "contact_count": ncon,
+            "minimum_contact_distance": minimum_contact_distance,
+        }
+
+    def _place_visual_threat(
+        self, threat_x_mm: float, threat_y_mm: float, threat_size_deg: float
+    ) -> None:
         self._sim.mj_data.mocap_pos[self._threat_mocap_id] = np.array(
             [float(threat_x_mm), float(threat_y_mm), 2.0]
         )
         radius_mm = float(np.clip(0.25 + threat_size_deg / 30.0, 0.25, 3.0))
         self._sim.mj_model.geom_size[self._threat_geom_id, 0] = radius_mm
         self._mj.mj_forward(self._sim.mj_model, self._sim.mj_data)
+
+    def capture_compound_eye(
+        self, threat_x_mm: float, threat_y_mm: float, threat_size_deg: float
+    ) -> np.ndarray:
+        """Render full FlyGym fisheye-corrected frames for validation/export."""
+
+        self._place_visual_threat(threat_x_mm, threat_y_mm, threat_size_deg)
         return np.asarray(self._sim.get_raw_vision(self._fly.name), dtype=np.uint8)
+
+    def capture_compound_eye_grid(
+        self,
+        threat_x_mm: float,
+        threat_y_mm: float,
+        threat_size_deg: float,
+        *,
+        rows: int = 24,
+        columns: int = 32,
+    ) -> np.ndarray:
+        """Render native eye cameras and correct only encoder-sampled pixels.
+
+        The mapping is the same nearest-neighbor fisheye transform used by
+        FlyGym's ``Retina.correct_fisheye``. Only the 24x32 destination pixels
+        consumed by ``CompoundEyeSensor`` are calculated, avoiding construction
+        of two full corrected 512x450 RGB images.
+        """
+
+        self._place_visual_threat(threat_x_mm, threat_y_mm, threat_size_deg)
+        if self._sim.eye_renderer is None or self._sim.retina is None:
+            # The official method lazily creates the pinned FlyGym renderer,
+            # retina, camera IDs, and scene mask. Reuse its first valid frame.
+            full = np.asarray(self._sim.get_raw_vision(self._fly.name), dtype=np.uint8)
+            y_index = np.linspace(0, full.shape[1] - 1, rows).astype(np.intp)
+            x_index = np.linspace(0, full.shape[2] - 1, columns).astype(np.intp)
+            return full[:, y_index[:, None], x_index[None, :], :]
+
+        retina = self._sim.retina
+        nrows, ncols = int(retina.nrows), int(retina.ncols)
+        key = (nrows, ncols, int(rows), int(columns))
+        mapping = self._vision_feature_maps.get(key)
+        if mapping is None:
+            dst_rows = np.linspace(0, nrows - 1, rows).astype(np.intp)
+            dst_cols = np.linspace(0, ncols - 1, columns).astype(np.intp)
+            dst_row, dst_col = np.meshgrid(dst_rows, dst_cols, indexing="ij")
+            row_norm = ((2.0 * dst_row - nrows) / nrows) / float(retina.zoom)
+            col_norm = ((2.0 * dst_col - ncols) / ncols) / float(retina.zoom)
+            radius_sq = col_norm**2 + row_norm**2
+            denominator = 1.0 - float(retina.distortion_coefficient) * radius_sq + 1e-6
+            source_rows = (((row_norm / denominator + 1.0) * nrows) / 2.0).astype(
+                np.intp
+            )
+            source_cols = (((col_norm / denominator + 1.0) * ncols) / 2.0).astype(
+                np.intp
+            )
+            valid = (
+                (source_rows >= 0)
+                & (source_rows < nrows)
+                & (source_cols >= 0)
+                & (source_cols < ncols)
+            )
+            mapping = source_rows, source_cols, valid
+            self._vision_feature_maps[key] = mapping
+
+        source_rows, source_cols, valid = mapping
+        frames = np.zeros((2, rows, columns, 3), dtype=np.uint8)
+        camera_ids = self._sim._intern_eye_camera_ids_by_fly[self._fly.name]
+        for eye_index, camera_id in enumerate(camera_ids):
+            self._sim.eye_renderer.update_scene(
+                self._sim.mj_data,
+                camera_id,
+                scene_option=self._sim.eye_renderer_scene_option,
+            )
+            raw_frame = self._sim.eye_renderer.render()
+            frames[eye_index][valid] = raw_frame[
+                source_rows[valid], source_cols[valid]
+            ]
+        return frames
 
     def close(self) -> None:
         self._sim.close()

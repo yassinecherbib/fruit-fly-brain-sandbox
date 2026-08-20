@@ -65,6 +65,33 @@ def test_camera_blank_control_removes_visual_drive_without_coordinates():
     assert encoder.encode(blank)[101] == 0
 
 
+def test_camera_grid_reduction_matches_full_frame_float_conversion():
+    rng = np.random.default_rng(783)
+    raw = rng.integers(0, 256, size=(2, 73, 91, 3), dtype=np.uint8)
+    rows, columns = 24, 32
+    y_index = np.linspace(0, raw.shape[1] - 1, rows).astype(int)
+    x_index = np.linspace(0, raw.shape[2] - 1, columns).astype(int)
+
+    old_gray = raw.astype(np.float32).mean(axis=-1) / 255.0
+    old_reduced = np.concatenate(
+        (
+            old_gray[0][np.ix_(y_index, x_index)],
+            old_gray[1][np.ix_(y_index, x_index)],
+        ),
+        axis=1,
+    )
+    sampled = raw[:, y_index[:, None], x_index[None, :], :]
+    new_reduced = np.concatenate(
+        (
+            sampled.mean(axis=-1, dtype=np.float32)[0] / np.float32(255.0),
+            sampled.mean(axis=-1, dtype=np.float32)[1] / np.float32(255.0),
+        ),
+        axis=1,
+    )
+
+    np.testing.assert_array_equal(new_reduced, old_reduced)
+
+
 def test_encoder_uses_sampled_odor_not_source_coordinates():
     populations = {"attractive_odor": [201, 202]}
     encoder = SensoryEncoder(populations, {201: "left", 202: "right"})

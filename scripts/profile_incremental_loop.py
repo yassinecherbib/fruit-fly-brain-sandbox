@@ -392,6 +392,13 @@ def main() -> int:
     parser.add_argument("--warmup-windows", type=int, default=5)
     parser.add_argument("--seed", type=int, default=31)
     parser.add_argument(
+        "--stages",
+        nargs="+",
+        choices=STAGES,
+        default=STAGES,
+        help="Cumulative stages to run; defaults to all stages in order",
+    )
+    parser.add_argument(
         "--output",
         type=Path,
         default=ROOT / "config" / "incremental_profile.json",
@@ -405,7 +412,7 @@ def main() -> int:
     context = mp.get_context("spawn")
     results = []
     previous_mean = 0.0
-    for stage in STAGES:
+    for stage in args.stages:
         print(f"Profiling {stage} ({args.windows} windows)...", flush=True)
         result = _run_stage(
             context,
@@ -428,6 +435,7 @@ def main() -> int:
             "stage's components. Telemetry is serialized through a bounded multiprocessing "
             "Queue at 10 simulated FPS (every two 50 ms control windows)."
         ),
+        "requested_stages": list(args.stages),
         "stages": results,
     }
     args.output.parent.mkdir(parents=True, exist_ok=True)

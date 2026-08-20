@@ -1,0 +1,116 @@
+{
+  "schema_version": "1.0",
+  "generated_utc": "2026-08-20T06:39:22.755836+00:00",
+  "frames": 30,
+  "seed": 783,
+  "feature_grid_per_eye": [
+    24,
+    32
+  ],
+  "feature_reduction_microbenchmark": {
+    "iterations": 300,
+    "pixel_exact": true,
+    "previous": {
+      "mean_ms": 12.475019999061866,
+      "std_ms": 1.3784987934913673,
+      "max_ms": 18.594599998323247
+    },
+    "optimized": {
+      "mean_ms": 0.09256266610464081,
+      "std_ms": 0.03132182410714142,
+      "max_ms": 0.3485000052023679
+    },
+    "speedup": {
+      "factor": 134.77377569223242,
+      "saved_ms_per_frame": 12.382457332957225
+    }
+  },
+  "results": [
+    {
+      "pipeline": "full-fisheye-frame",
+      "requested_shape": "native",
+      "actual_shape": [
+        512,
+        450
+      ],
+      "capture_and_features": {
+        "mean_ms": 58.99714000406675,
+        "std_ms": 4.340383985030468,
+        "max_ms": 69.18329998734407
+      }
+    },
+    {
+      "pipeline": "sparse-fisheye-grid",
+      "requested_shape": "native",
+      "actual_shape": [
+        24,
+        32
+      ],
+      "capture_and_features": {
+        "mean_ms": 63.588119999621995,
+        "std_ms": 6.06313807903719,
+        "max_ms": 76.24250001390465
+      },
+      "fidelity_vs_native": {
+        "visual_luminance": {
+          "mean_absolute_error": 0.0,
+          "max_absolute_error": 0.0,
+          "correlation": 1.0
+        },
+        "threat_luminance": {
+          "mean_absolute_error": 0.0,
+          "max_absolute_error": 0.0,
+          "correlation": 1.0
+        },
+        "visual_motion": {
+          "mean_absolute_error": 0.0,
+          "max_absolute_error": 0.0,
+          "correlation": 1.0
+        },
+        "looming_expansion": {
+          "mean_absolute_error": 0.0,
+          "max_absolute_error": 0.0,
+          "correlation": 1.0
+        }
+      }
+    },
+    {
+      "pipeline": "sparse-fisheye-grid",
+      "requested_shape": [
+        384,
+        336
+      ],
+      "actual_shape": [
+        24,
+        32
+      ],
+      "capture_and_features": {
+        "mean_ms": 65.86369666620158,
+        "std_ms": 7.001372954818034,
+        "max_ms": 80.12699999380857
+      },
+      "fidelity_vs_native": {
+        "visual_luminance": {
+          "mean_absolute_error": 0.0003097971280415853,
+          "max_absolute_error": 0.0004655122756958008,
+          "correlation": 0.9428763719111481
+        },
+        "threat_luminance": {
+          "mean_absolute_error": 0.00017837691120803356,
+          "max_absolute_error": 0.0012867647456005216,
+          "correlation": 0.8942632424973037
+        },
+        "visual_motion": {
+          "mean_absolute_error": 0.011068985400859193,
+          "max_absolute_error": 0.186535275439359,
+          "correlation": 0.8144695499185266
+        },
+        "looming_expansion": {
+          "mean_absolute_error": 0.0,
+          "max_absolute_error": 0.0,
+          "correlation": 1.0
+        }
+      }
+    }
+  ]
+}

@@ -106,6 +106,12 @@ class CompoundEyeSensor:
         self._previous_centroid: tuple[float, float] | None = None
         self._previous_camera = np.zeros((self.rows, self.columns * 2), dtype=np.float32)
         self._previous_dark_area = 0.0
+        self._camera_source_shape: tuple[int, int] | None = None
+        self._camera_y_index = np.empty(0, dtype=np.intp)
+        self._camera_x_index = np.empty(0, dtype=np.intp)
+        self._camera_yy, self._camera_xx = np.mgrid[
+            : self.rows, : self.columns * 2
+        ]
 
     def render(
         self,
@@ -215,20 +221,35 @@ class CompoundEyeSensor:
         if blank:
             reduced = np.zeros_like(self._previous_camera)
         else:
-            gray = raw.astype(np.float32).mean(axis=-1) / 255.0
-            y_index = np.linspace(0, gray.shape[1] - 1, self.rows).astype(int)
-            x_index = np.linspace(0, gray.shape[2] - 1, self.columns).astype(int)
-            left = gray[0][np.ix_(y_index, x_index)]
-            right = gray[1][np.ix_(y_index, x_index)]
-            reduced = np.concatenate([left, right], axis=1)
+            source_shape = (int(raw.shape[1]), int(raw.shape[2]))
+            if source_shape != self._camera_source_shape:
+                if source_shape[0] < self.rows or source_shape[1] < self.columns:
+                    raise ValueError("camera frames are smaller than the feature grid")
+                self._camera_y_index = np.linspace(
+                    0, source_shape[0] - 1, self.rows
+                ).astype(np.intp)
+                self._camera_x_index = np.linspace(
+                    0, source_shape[1] - 1, self.columns
+                ).astype(np.intp)
+                self._camera_source_shape = source_shape
+            # Select the 24x32 feature grid before converting RGB to float.
+            # This is numerically equivalent to converting the full frame first,
+            # while avoiding work and allocation for discarded pixels.
+            sampled = raw[
+                :,
+                self._camera_y_index[:, None],
+                self._camera_x_index[None, :],
+                :,
+            ]
+            gray = sampled.mean(axis=-1, dtype=np.float32) / np.float32(255.0)
+            reduced = np.concatenate((gray[0], gray[1]), axis=1)
         difference = np.abs(reduced - self._previous_camera)
         luminance = float(np.clip(reduced.mean(), 0, 1))
         change = float(np.clip(difference.mean() * 8.0, 0, 1))
         total = float(difference.sum())
         if total:
-            yy, xx = np.mgrid[: reduced.shape[0], : reduced.shape[1]]
-            center_x = float((xx * difference).sum() / total)
-            center_y = float((yy * difference).sum() / total)
+            center_x = float((self._camera_xx * difference).sum() / total)
+            center_y = float((self._camera_yy * difference).sum() / total)
             if self._previous_centroid is None:
                 motion = 0.0
             else:

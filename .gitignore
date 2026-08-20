@@ -10,6 +10,7 @@ __pycache__/
 .idea/
 .DS_Store
 Thumbs.db
+MUJOCO_LOG.TXT
 
 # Secrets and machine-local configuration
 .env

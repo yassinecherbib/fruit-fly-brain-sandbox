@@ -5,6 +5,7 @@
   "execution_policy": {
     "neural": "CPU only",
     "mujoco": "CPU only",
+    "mujoco_timestep_s": 0.0001,
     "browser_gpu": "display only",
     "soft_memory_gb": 10,
     "hard_memory_gb": 12,

@@ -177,7 +177,7 @@ The body adapter uses:
 - `make_locomotion_fly`;
 - `FlatGroundWorld`;
 - FlyGym’s hybrid turning controller;
-- a 0.5 ms MuJoCo physics timestep;
+- FlyGym's official 0.1 ms MuJoCo physics timestep;
 - real FlyGym raw bilateral vision;
 - a non-colliding mocap threat sphere.
 
@@ -211,6 +211,18 @@ Reduced runs record:
 - performance and memory data.
 
 Data is written in bounded Parquet chunks every five seconds or when the in-memory buffer reaches 50,000 rows. Recording errors terminate the run rather than silently dropping scientific data.
+
+#### Asynchronous recording and backpressure contract
+
+Parquet encoding and disk writes may run on one recorder-owned writer thread, but asynchronous operation must not weaken data integrity. The recorder therefore follows this fixed policy:
+
+- The simulation thread remains the sole producer. At five simulated seconds or 50,000 buffered rows, it atomically rotates the active buffers into an immutable batch.
+- The writer has a bounded queue with capacity for exactly one waiting batch. At most one additional batch may be in the writer itself; the active producer buffer remains capped by the same rotation threshold. Memory cannot grow through an unbounded recording queue.
+- If the waiting slot is occupied, the simulation thread blocks until the writer catches up. Backpressure reduces the reported real-time ratio; it never drops, overwrites, coalesces, or silently samples scientific rows.
+- While blocked, the producer repeatedly checks writer health. A Parquet conversion, write, or verification failure terminates recording with `RecordingError`; the run is marked as an error rather than claiming zero loss.
+- `writer_backlog` counts active, queued, and currently-writing rows so the dashboard and memory guard see real outstanding work.
+- `finish()` rotates the final partial batch, waits for every accepted batch, stops and joins the writer, checks its error state, and only then creates `summary.csv` and the final manifest. A successful manifest therefore means all accepted rows are durably represented in verified Parquet parts.
+- Part numbers and `produced_files` are updated only by the single writer, preserving deterministic ordering. IPC remains unchanged and is not involved in this queue.
 
 Each run also receives a CSV summary and `run-manifest.json`.
 
@@ -346,9 +358,37 @@ The direct measured component means help explain the interaction:
 
 All 60 scheduled telemetry messages were received by the parent in every stage. Camera-plus-brain timing had the highest non-recording variance, so camera/rendering and the brain path have meaningful scheduling interaction rather than a single constant cost.
 
-This diagnostic profile is intentionally more conservative than the eligibility benchmark: it includes spawned-worker IPC and runs a fixed 10 simulated FPS telemetry schedule. It should be used to find bottlenecks, while `benchmarks.json` remains the authoritative live-mode gate.
+This diagnostic profile is intentionally more conservative than the historical eligibility benchmark: it includes spawned-worker IPC and runs a fixed 10 simulated FPS telemetry schedule. `benchmarks.json` is retained for provenance, but its 0.5 ms physics results cannot qualify live mode; qualification must be regenerated under the validated production settings.
 
 Report: [incremental_profile.json](config/incremental_profile.json). Script: [profile_incremental_loop.py](scripts/profile_incremental_loop.py).
+
+### Optimization and physical-validity audit
+
+The original reports above remain useful historical timing baselines, but their 0.5 ms physics setting is not accepted for future qualification.
+
+#### Camera and feature extraction
+
+The original camera reducer converted both full 512×450 RGB eye frames to floating point before selecting the 24×32 feature grid. Selecting the grid first is pixel-exact and changed the reduction microbenchmark from 12.475 ms to 0.093 ms per bilateral frame, a 134.8× substep speedup and 12.382 ms saved per control window.
+
+Native FlyGym rendering remains in production. A sparse fisheye implementation reproduced all four sensory traces exactly but was slower (63.6 ms versus 59.0 ms). Reduced raw-render resolutions saved little and changed the motion trace; 384×336 produced up to 0.187 absolute motion error. Those paths are retained only behind explicit experimental APIs and cannot be selected accidentally.
+
+Report: [vision_benchmark.json](config/vision_benchmark.json). Script: [benchmark_vision.py](scripts/benchmark_vision.py).
+
+#### Physics timestep validation
+
+FlyGym's pinned `mujoco_globals.yaml` and official complex-terrain tests use a 0.1 ms physics timestep. The project's deterministic 1.5-second validation compared 0.25, 0.5, 0.75, 1, and 2 ms against that reference using thorax/tarsus trajectories, joint angles and velocities, six-leg ground-contact duty cycles, tripod alternation, forward progress, contact penetration, and finite-state checks.
+
+No relaxed timestep passed every gate. The previous 0.5 ms setting remained finite but produced roughly 4 mm thorax/tarsus trajectory RMSE, 0.198 mm contact penetration, and 189 rad/s maximum joint velocity. At 0.75 and 1 ms the thorax crossed the ground plane. At 2 ms the simulation reported instability, approximately 56 mm penetration, and roughly 378,000 rad/s maximum joint velocity. Production therefore uses FlyGym's 0.1 ms reference; larger values require an explicit experimental flag and never participate in qualification.
+
+Report: [physics_timestep_benchmark.json](config/physics_timestep_benchmark.json). Script: [benchmark_physics_timestep.py](scripts/benchmark_physics_timestep.py).
+
+#### Asynchronous Parquet result
+
+A six-simulated-second spawned full-loop profile exercised the real five-second rotation. Recorder calls averaged 0.150 ms and peaked at 0.341 ms, compared with the earlier 428.4 ms synchronous flush spike. Final draining took 59.7 ms, peak combined memory was 0.923 GB, every scheduled telemetry message arrived, and the lossless recorder tests passed. The validated 0.1 ms physics step now dominates at 494.5 ms per 50 ms control window; this is slower but physically defensible.
+
+A fresh one-second 500-neuron preflight with Cython, native vision, validated 0.1 ms physics, and asynchronous recording achieved 0.0692× real time, used 0.816 GB peak memory, recorded descending spikes, and lost zero records. It failed the real-time gate, so no five-minute soak was attempted.
+
+Report: [incremental_profile_optimized.json](config/incremental_profile_optimized.json).
 
 ## 6. Neural causality verification
 
@@ -368,7 +408,7 @@ Report: [causality_report.json](config/causality_report.json).
 The following checks have passed:
 
 ```text
-10 automated tests passed
+13 automated tests passed
 all five dataset artifacts passed SHA-256 verification
 contract smoke test passed
 persistent Brian2 determinism/propagation test passed
@@ -415,6 +455,9 @@ The exact package environment is in [requirements-lock.txt](requirements-lock.tx
 | `config/benchmarks.json` | measured candidate performance |
 | `config/causality_report.json` | paired sensory propagation verification |
 | `config/incremental_profile.json` | cumulative brain/camera/physics/recording profile |
+| `config/incremental_profile_optimized.json` | validated 0.1 ms full-loop and asynchronous-writer profile |
+| `config/vision_benchmark.json` | native/reduced/sparse vision fidelity and feature-cost audit |
+| `config/physics_timestep_benchmark.json` | gait/contact timestep validation against FlyGym's 0.1 ms reference |
 | `src/flybrain/contracts.py` | typed data contracts |
 | `src/flybrain/evidence.py` | registry validation |
 | `src/flybrain/circuit.py` | circuit loading and validation |
@@ -431,6 +474,8 @@ The exact package environment is in [requirements-lock.txt](requirements-lock.tx
 | `scripts/start.ps1` | local server launcher |
 | `scripts/benchmark_circuits.py` | candidate benchmark |
 | `scripts/profile_incremental_loop.py` | strict cumulative component profiler |
+| `scripts/benchmark_vision.py` | camera fidelity and feature reduction benchmark |
+| `scripts/benchmark_physics_timestep.py` | physics stability and gait/contact benchmark |
 | `scripts/verify_neural_causality.py` | sensory propagation test |
 | `scripts/verify_setup.py` | data hash verification |
 | `tests/` | automated tests |
@@ -543,6 +588,8 @@ The dashboard uses bundled HTML, CSS, and JavaScript rather than a frontend buil
 - [LC4 looming study](https://doi.org/10.1016/j.neuron.2017.05.036)
 - [DNp09 forward-walking study](https://pmc.ncbi.nlm.nih.gov/articles/PMC9435592/)
 - [DNa02 steering study](https://pmc.ncbi.nlm.nih.gov/articles/PMC12279373/)
+- [FlyGym pinned MuJoCo globals (0.1 ms timestep)](https://github.com/NeLy-EPFL/flygym/blob/38c8ec61034cd59bc5ba0de20688d4a3c0000d60/src/flygym/assets/model/neuromechfly/mujoco_globals.yaml)
+- [FlyGym maintainers' faithful low-timestep policy](https://github.com/NeLy-EPFL/flygym/issues/277)
 - [DM1/Or42b vinegar attraction study](https://pmc.ncbi.nlm.nih.gov/articles/PMC2702439/)
 - [VP2/VP3 thermosensation study](https://pmc.ncbi.nlm.nih.gov/articles/PMC7443704/)
 - [Shiu Drosophila brain model](https://github.com/philshiu/Drosophila_brain_model)

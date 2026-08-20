@@ -12,12 +12,12 @@ The project enforces a strict no-shortcut rule. The motor bridge receives only n
 - Evidence registry: 104 LC4, 68 DM1/Or42b ORNs, 7 VP2 warming cells, 9 VP3 cooling cells, bilateral DNp09, and bilateral DNa02. Sides come from official annotations.
 - Reduced circuits: deterministic, nested 500/1,000/2,000/5,000-neuron candidates with every evidence seed, signed recurrent edges, a five-synapse floor, and retained paths of at most four hops.
 - Neural causality: paired deterministic Brian2 runs show all four sensory populations changing DNp09/DNa02 spike counts through retained v783 edges. This is a model result, not measured physiology.
-- Runtime: Brian2 Cython by default (NumPy remains available as a fallback), FlyGym 2.1/MuJoCo 3.9, real bilateral compound-eye RGB capture, Parquet recording, local FastAPI dashboard, and 10/12 GB memory guards.
+- Runtime: Brian2 Cython by default (NumPy remains available as a fallback), FlyGym 2.1/MuJoCo 3.9 at the validated 0.1 ms physics timestep, real bilateral compound-eye RGB capture, bounded asynchronous Parquet recording, a local FastAPI dashboard, and 10/12 GB memory guards.
 - Cython acceleration: verified with Visual Studio Build Tools 2022 and Windows SDK 10.0.26100. The app automatically loads the installed x64 developer environment from `C:\BuildTools` when launched from an ordinary shell.
-- Live walking: currently unavailable by design. The best complete-loop preflight was the 500-neuron circuit at 0.174× real time, so none may be described as real-time and the Start button remains disabled.
+- Live walking: currently unavailable by design. The historical 0.174× preflight used a 0.5 ms physics timestep that later failed gait/contact validation; it cannot qualify a circuit. The validated 0.1 ms loop is slower, so the Start button remains disabled.
 - Offline whole brain: 5, 10, 25, and 50 ms presets are available. These jobs are not embodied.
 
-The candidate measurements, including real compound-eye rendering and lossless recording, are in `config/benchmarks.json`. A five-minute soak is skipped when the one-second preflight is already below 1×; only a full 300-second pass can enable live mode.
+The historical candidate measurements are in `config/benchmarks.json`; camera, physics, and asynchronous-recording audits are in `config/vision_benchmark.json`, `config/physics_timestep_benchmark.json`, and `config/incremental_profile_optimized.json`. Only a new full 300-second pass using the validated production settings can enable live mode.
 
 ## Start the dashboard
 
@@ -69,7 +69,7 @@ That command measures every candidate after warm-up. A candidate passes only at 
 
 ## Recorded data
 
-Runs are written to `D:\fruit-fly-data\runs\<run-id>`. Reduced live runs record every spike plus telemetry, region proxies, parameter changes, evidence versions, seeds, hashes, capabilities, calibration, and performance in bounded Parquet chunks. `summary.csv` supports quick inspection and `run-manifest.json` enumerates the complete run.
+Runs are written to `D:\fruit-fly-data\runs\<run-id>`. Reduced live runs record every spike plus telemetry, region proxies, parameter changes, evidence versions, seeds, hashes, capabilities, calibration, and performance in bounded Parquet chunks. One writer thread may encode/write in the background, with one waiting batch maximum; a full queue blocks the simulation and never drops data. `finish()` drains all accepted rows before `summary.csv` and the successful final manifest are written.
 
 The neuropil display is a synapse-weighted activity proxy, not calcium activity. The locomotion controller is a VNC/leg-pattern proxy, not a VNC simulation. Curated SWC anatomy is intentionally not downloaded in bulk; an anatomy pane remains unavailable until official skeletons are selected and fetched on demand (maximum 20).
 
