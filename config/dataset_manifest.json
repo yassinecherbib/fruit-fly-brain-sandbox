@@ -1,0 +1,79 @@
+{
+  "schema_version": "1.0",
+  "dataset": "FAFB",
+  "snapshot": "783",
+  "description": "Female adult fly brain; brain-only v1",
+  "data_root": "D:/fruit-fly-data",
+  "paths": {
+    "model_ready": "flywire/FAFB_v783/model-ready",
+    "codex_annotations": "flywire/FAFB_v783/codex-annotations",
+    "manifests": "flywire/FAFB_v783/manifests",
+    "flygym": "flygym",
+    "runs": "runs"
+  },
+  "artifacts": [
+    {
+      "id": "completeness_783",
+      "role": "model-neuron-metadata",
+      "filename": "Completeness_783.csv",
+      "relative_path": "flywire/FAFB_v783/model-ready/Completeness_783.csv",
+      "source": "https://raw.githubusercontent.com/eonsystemspbc/fly-brain/main/data/2025_Completeness_783.csv",
+      "snapshot": "783",
+      "sha256": "52b0ac6094cd32c546f8d4c341e094376f48f4e791f8db9b166de5dff8199ea4",
+      "bytes": 3465987
+    },
+    {
+      "id": "connectivity_783",
+      "role": "model-weighted-connectivity",
+      "filename": "Connectivity_783.parquet",
+      "relative_path": "flywire/FAFB_v783/model-ready/Connectivity_783.parquet",
+      "source": "https://raw.githubusercontent.com/eonsystemspbc/fly-brain/main/data/2025_Connectivity_783.parquet",
+      "snapshot": "783",
+      "sha256": "efeb23fb99098e9c390f6869969b2a121a2ee92c833cfc45ecb2c1d8e1af0347",
+      "bytes": 100804642
+    },
+    {
+      "id": "consolidated_cell_types",
+      "role": "codex-neuron-annotations",
+      "filename": "consolidated_cell_types.csv.gz",
+      "relative_path": "flywire/FAFB_v783/codex-annotations/consolidated_cell_types.csv.gz",
+      "source": "https://codex.flywire.ai/api/download_resource?data_product=consolidated_cell_types&dataset=fafb",
+      "snapshot": "783",
+      "sha256": "8aba246d71dc40361677493629972ce3883048c3d02010adc42bda22962a1a2d",
+      "bytes": 901707
+    },
+    {
+      "id": "connections_princeton",
+      "role": "codex-analysis-connections",
+      "filename": "connections_princeton.csv.gz",
+      "relative_path": "flywire/FAFB_v783/codex-annotations/connections_princeton.csv.gz",
+      "source": "https://codex.flywire.ai/api/download_resource?data_product=connections_princeton&dataset=fafb",
+      "snapshot": "783",
+      "sha256": "445f996bf6c4b1803b9ba186189138a3061ff8623aa94c0abcf38af30a5bd48b",
+      "bytes": 68456801
+    },
+    {
+      "id": "fafb783_neuron_annotations",
+      "role": "official-neuron-side-and-class-annotations",
+      "filename": "Supplemental_file1_neuron_annotations.tsv",
+      "relative_path": "flywire/FAFB_v783/codex-annotations/Supplemental_file1_neuron_annotations.tsv",
+      "source": "https://raw.githubusercontent.com/flyconnectome/flywire_annotations/main/supplemental_files/Supplemental_file1_neuron_annotations.tsv",
+      "snapshot": "783",
+      "sha256": "9a4f8b2f843196074431ebd7cd883536afa1be86c8a4ce90970441e8be81d1be",
+      "bytes": 31718505
+    }
+  ],
+  "sources": {
+    "flygym": {
+      "repository": "https://github.com/NeLy-EPFL/flygym",
+      "major_version": "2.x",
+      "commit": "38c8ec61034cd59bc5ba0de20688d4a3c0000d60"
+    },
+    "brain_model": {
+      "repository": "https://github.com/philshiu/Drosophila_brain_model",
+      "license": "MIT",
+      "commit": "91bdd1e7dcf193f3e7ca5a8933497fcef63b7960"
+    },
+    "codex": "https://codex.flywire.ai/faq"
+  }
+}

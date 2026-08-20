@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>FAFB Walking Lab</title>
+    <meta name="description" content="Local FAFB v783 reduced-circuit walking sandbox" />
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <div class="mark" aria-hidden="true"><span></span><span></span><span></span></div>
+        <div>
+          <p class="eyebrow">FAFB v783 · local scientific instrument</p>
+          <h1>Walking circuit sandbox</h1>
+        </div>
+      </div>
+      <div class="system-strip" aria-label="System status">
+        <span class="chip" id="stateChip"><i></i><b>Idle</b></span>
+        <span class="metric"><small>loop</small><b id="speedMetric">—</b></span>
+        <span class="metric"><small>display</small><b id="fpsMetric">—</b></span>
+        <span class="metric"><small>memory</small><b id="memoryMetric">—</b></span>
+        <span class="metric"><small>writer</small><b id="writerMetric">—</b></span>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="panel arena-panel" aria-labelledby="arenaTitle">
+        <div class="panel-head">
+          <div>
+            <p class="kicker">MuJoCo body telemetry</p>
+            <h2 id="arenaTitle">Fly camera</h2>
+          </div>
+          <div class="live-key"><span></span>brain output only</div>
+        </div>
+        <div class="camera-wrap">
+          <canvas id="arenaCanvas" width="640" height="360" aria-label="Arena view of the moving fly"></canvas>
+          <div class="camera-hud top-left"><b id="runClock">00:00.00</b><span>simulation</span></div>
+          <div class="camera-hud top-right"><b id="gaitValue">STAND</b><span>VNC proxy</span></div>
+          <div class="camera-hud bottom-left"><span class="rec-dot"></span><b id="recordingValue">READY</b></div>
+          <div class="scale"><span></span>10 mm</div>
+        </div>
+        <div class="command-bar">
+          <div class="command-readout">
+            <span>Forward</span><div class="bar"><i id="forwardBar"></i></div><b id="forwardValue">0.00</b>
+          </div>
+          <div class="command-readout bipolar">
+            <span>Turn</span><div class="bar"><i id="turnBar"></i></div><b id="turnValue">0.00</b>
+          </div>
+          <div class="pose-readout"><span>Pose</span><b id="poseValue">0.0, 0.0 mm · 0°</b></div>
+        </div>
+      </section>
+
+      <aside class="panel controls-panel" aria-labelledby="controlsTitle">
+        <div class="panel-head">
+          <div><p class="kicker">Experiment</p><h2 id="controlsTitle">Run controls</h2></div>
+          <button class="icon-btn" id="resetButton" title="Reset form" aria-label="Reset form">↺</button>
+        </div>
+        <div id="availability" class="notice">Checking laptop capabilities…</div>
+        <div class="button-row">
+          <button class="primary" id="startButton">Start run</button>
+          <button id="pauseButton" disabled>Pause</button>
+          <button id="stopButton" disabled>Stop</button>
+        </div>
+        <div class="form-grid">
+          <label>Duration <span><output id="durationOut">60</output> s</span><input id="duration" type="range" min="5" max="300" value="60" /></label>
+          <label>Seed <input id="seed" type="number" min="0" value="7" /></label>
+          <label>Circuit <select id="circuit"><option>Awaiting benchmark</option></select></label>
+          <label>Backend <select id="backend"><option value="cython">Cython — compiled</option><option value="numpy">NumPy — fallback</option></select></label>
+        </div>
+        <div class="divider"><span>Live environment</span></div>
+        <div class="form-grid two">
+          <label>Odor intensity <span><output id="odorOut">0.70</output></span><input data-live id="odor" type="range" min="0" max="1" step="0.01" value="0.7" /></label>
+          <label>Temperature <span><output id="tempOut">25.0</output> °C</span><input data-live id="temperature" type="range" min="15" max="35" step="0.5" value="25" /></label>
+          <label>Threat size <span><output id="threatSizeOut">12</output>°</span><input data-live id="threatSize" type="range" min="2" max="60" value="12" /></label>
+          <label>Threat speed <span><output id="threatSpeedOut">6</output> mm/s</span><input data-live id="threatSpeed" type="range" min="0" max="20" step="0.5" value="6" /></label>
+          <label>Trajectory <select data-live id="trajectory"><option value="crossing">Crossing</option><option value="approach">Approach</option><option value="orbit">Orbit</option></select></label>
+          <label>Odor source X <span><output id="odorXOut">18</output> mm</span><input data-live id="odorX" type="range" min="-25" max="25" value="18" /></label>
+        </div>
+        <div class="invariant">
+          <span class="lock">LOCK</span>
+          <p><b>No motor shortcut.</b> Disconnecting the brain yields zero forward and turn commands.</p>
+        </div>
+      </aside>
+
+      <section class="panel neuropil-panel">
+        <div class="panel-head">
+          <div><p class="kicker">FAFB regions</p><h2>Neuropil activity</h2></div>
+          <span class="evidence-tag">synapse-weighted proxy</span>
+        </div>
+        <div id="neuropilMap" class="neuropil-map" aria-label="Neuropil activity heat map"></div>
+        <p class="fineprint">Distributed by each active neuron’s official v783 synapse counts. This is not measured calcium activity.</p>
+      </section>
+
+      <section class="panel chart-panel">
+        <div class="panel-head">
+          <div><p class="kicker">Reduced circuit</p><h2>Live spikes</h2></div>
+          <span id="spikeCount" class="counter">0 spikes</span>
+        </div>
+        <canvas id="rasterCanvas" width="720" height="180" aria-label="Live spike raster"></canvas>
+        <div class="legend"><span class="lc4">LC4 / sensory</span><span class="dnp">DNp09</span><span class="dna">DNa02</span><span class="other">circuit</span></div>
+      </section>
+
+      <section class="panel telemetry-panel">
+        <div class="panel-head"><div><p class="kicker">Closed loop</p><h2>Signal chain</h2></div></div>
+        <div class="signal-grid">
+          <article><small>Looming</small><b id="loomValue">0.000</b><span>pixels → LC4</span></article>
+          <article><small>Motion</small><b id="motionValue">0.000</b><span>pixels only</span></article>
+          <article><small>Odor L / R</small><b id="odorValue">0.000 / 0.000</b><span>antenna samples → DM1</span></article>
+          <article><small>Temperature</small><b id="temperatureValue">25.0 °C</b><span>VP2 warm / VP3 cool</span></article>
+          <article><small>DNp09 mean</small><b id="dnpValue">0.0 Hz</b><span>walking initiation</span></article>
+          <article><small>DNa02 Δ R−L</small><b id="dnaValue">0.0 Hz</b><span>steering</span></article>
+        </div>
+      </section>
+
+      <section class="panel evidence-panel">
+        <div class="panel-head"><div><p class="kicker">Provenance</p><h2>Evidence & events</h2></div></div>
+        <ul class="evidence-list">
+          <li><i class="verified"></i><div><b>LC4 · 104 neurons</b><span>looming angular expansion input · high confidence</span></div></li>
+          <li><i class="verified"></i><div><b>DM1 / Or42b ORNs · 68 neurons</b><span>bilateral sampled vinegar input · literature-backed mapping</span></div></li>
+          <li><i class="verified"></i><div><b>VP2 / VP3 · 16 neurons</b><span>warming / cooling input · literature-backed mapping</span></div></li>
+          <li><i class="verified"></i><div><b>DNp09 · bilateral</b><span>forward-walking initiation · high confidence</span></div></li>
+          <li><i class="verified"></i><div><b>DNa02 · bilateral</b><span>right-minus-left steering · high confidence</span></div></li>
+          <li><i class="assumption"></i><div><b>Hybrid locomotion controller</b><span>explicit VNC/leg-pattern proxy, not a VNC model</span></div></li>
+        </ul>
+        <div id="events" class="events"><p><time>—</time> Waiting for an experiment.</p></div>
+      </section>
+
+      <section class="panel offline-panel">
+        <div class="panel-head"><div><p class="kicker">Slow experiment</p><h2>Complete v783 brain</h2></div><span class="evidence-tag warning">offline only</span></div>
+        <p>Runs a short whole-brain Brian2 experiment in a separate process. It is never coupled to body movement.</p>
+        <div class="offline-controls">
+          <select id="offlineDuration"><option value="5">5 ms</option><option value="10">10 ms</option><option value="25">25 ms</option><option value="50">50 ms</option></select>
+          <button id="offlineButton">Queue offline job</button>
+        </div>
+        <div class="progress"><i id="offlineProgress"></i></div>
+        <span id="offlineStatus">Idle · only one brain may load at a time</span>
+      </section>
+    </main>
+    <div id="toast" role="status" aria-live="polite"></div>
+    <script src="/static/app.js" defer></script>
+  </body>
+</html>

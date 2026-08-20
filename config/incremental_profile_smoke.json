@@ -1,0 +1,356 @@
+{
+  "schema_version": "1.0",
+  "generated_utc": "2026-08-20T05:19:53.782469+00:00",
+  "circuit_version": "fafb-v783-500",
+  "method": "Cumulative spawned-worker profile. Every later stage retains the prior stage's components. Telemetry is serialized through a bounded multiprocessing Queue at 10 simulated FPS (every two 50 ms control windows).",
+  "stages": [
+    {
+      "type": "result",
+      "stage": "brain_only",
+      "initialization_s": 1.9428083000238985,
+      "windows": 4,
+      "warmup_windows": 1,
+      "control_window_s": 0.05,
+      "simulated_seconds_measured": 0.2,
+      "component_seconds": {
+        "sensory": {
+          "mean": 2.0350009435787797e-05,
+          "stddev": 3.201956459411997e-06,
+          "median": 2.0000006770715117e-05,
+          "p95": 2.5200017262250185e-05,
+          "min": 1.6200006939470768e-05,
+          "max": 2.5200017262250185e-05
+        },
+        "encoder": {
+          "mean": 3.072500112466514e-05,
+          "stddev": 1.4618025849325754e-06,
+          "median": 3.069998638238758e-05,
+          "p95": 3.250001464039087e-05,
+          "min": 2.9000017093494534e-05,
+          "max": 3.250001464039087e-05
+        },
+        "brain": {
+          "mean": 0.14426737499888986,
+          "stddev": 0.002403457339046056,
+          "median": 0.14434425000217743,
+          "p95": 0.1475188999902457,
+          "min": 0.1408621000009589,
+          "max": 0.1475188999902457
+        },
+        "decoder": {
+          "mean": 3.4675002098083496e-05,
+          "stddev": 1.6080472318136288e-05,
+          "median": 2.8599999495781958e-05,
+          "p95": 6.049999501556158e-05,
+          "min": 2.1000014385208488e-05,
+          "max": 6.049999501556158e-05
+        },
+        "physics": {
+          "mean": 0.0,
+          "stddev": 0.0,
+          "median": 0.0,
+          "p95": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "recording": {
+          "mean": 0.0,
+          "stddev": 0.0,
+          "median": 0.0,
+          "p95": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "ipc_publish": {
+          "mean": 0.0022486000016215257,
+          "stddev": 0.0022597237476293316,
+          "median": 0.002090249996399507,
+          "p95": 0.004813900013687089,
+          "min": 0.0,
+          "max": 0.004813900013687089
+        },
+        "total_window": {
+          "mean": 0.1531704999943031,
+          "stddev": 0.0036335596488009754,
+          "median": 0.15467629999329802,
+          "p95": 0.15634109999518842,
+          "min": 0.14698829999542795,
+          "max": 0.15634109999518842
+        }
+      },
+      "peak_combined_memory_gb": 0.20705413818359375,
+      "telemetry_messages_sent": 2,
+      "recorder_finish_s": 0.0,
+      "stage_features": {
+        "synthetic_sensory_direct_to_encoder": true,
+        "real_flygym_camera_and_feature_extraction": false,
+        "mujoco_physics_step": false,
+        "lossless_parquet_recording": false,
+        "spawned_worker_and_bounded_telemetry_queue": true
+      },
+      "telemetry_messages_received_by_parent": 2,
+      "marginal_mean_window_s_vs_previous_stage": 0.1531704999943031
+    },
+    {
+      "type": "result",
+      "stage": "brain_camera",
+      "initialization_s": 3.097047699993709,
+      "windows": 4,
+      "warmup_windows": 1,
+      "control_window_s": 0.05,
+      "simulated_seconds_measured": 0.2,
+      "component_seconds": {
+        "sensory": {
+          "mean": 0.0592212749979808,
+          "stddev": 0.0024954523061513586,
+          "median": 0.06015269999625161,
+          "p95": 0.06143020000308752,
+          "min": 0.05514949999633245,
+          "max": 0.06143020000308752
+        },
+        "encoder": {
+          "mean": 4.5900000259280205e-05,
+          "stddev": 6.714906172099487e-06,
+          "median": 4.3099993490614e-05,
+          "p95": 5.7199998991563916e-05,
+          "min": 4.020001506432891e-05,
+          "max": 5.7199998991563916e-05
+        },
+        "brain": {
+          "mean": 0.19490837500052294,
+          "stddev": 0.0073647429332696105,
+          "median": 0.1978584000025876,
+          "p95": 0.20130099999369122,
+          "min": 0.18261570000322536,
+          "max": 0.20130099999369122
+        },
+        "decoder": {
+          "mean": 2.957499964395538e-05,
+          "stddev": 7.084624436643925e-06,
+          "median": 2.8649999876506627e-05,
+          "p95": 3.860000288113952e-05,
+          "min": 2.239999594166875e-05,
+          "max": 3.860000288113952e-05
+        },
+        "physics": {
+          "mean": 0.0,
+          "stddev": 0.0,
+          "median": 0.0,
+          "p95": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "recording": {
+          "mean": 0.0,
+          "stddev": 0.0,
+          "median": 0.0,
+          "p95": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "ipc_publish": {
+          "mean": 0.0014657499923487194,
+          "stddev": 0.0014688230947435866,
+          "median": 0.0013985999976284802,
+          "p95": 0.003065799974137917,
+          "min": 0.0,
+          "max": 0.003065799974137917
+        },
+        "total_window": {
+          "mean": 0.262271724997845,
+          "stddev": 0.008654793677255431,
+          "median": 0.2658285500074271,
+          "p95": 0.26952579998760484,
+          "min": 0.247903999988921,
+          "max": 0.26952579998760484
+        }
+      },
+      "peak_combined_memory_gb": 0.8632965087890625,
+      "telemetry_messages_sent": 2,
+      "recorder_finish_s": 0.0,
+      "stage_features": {
+        "synthetic_sensory_direct_to_encoder": false,
+        "real_flygym_camera_and_feature_extraction": true,
+        "mujoco_physics_step": false,
+        "lossless_parquet_recording": false,
+        "spawned_worker_and_bounded_telemetry_queue": true
+      },
+      "telemetry_messages_received_by_parent": 2,
+      "marginal_mean_window_s_vs_previous_stage": 0.10910122500354191
+    },
+    {
+      "type": "result",
+      "stage": "brain_camera_physics",
+      "initialization_s": 3.0153953000262845,
+      "windows": 4,
+      "warmup_windows": 1,
+      "control_window_s": 0.05,
+      "simulated_seconds_measured": 0.2,
+      "component_seconds": {
+        "sensory": {
+          "mean": 0.05949459999828832,
+          "stddev": 0.004337735044449744,
+          "median": 0.05870935000712052,
+          "p95": 0.06528909999178723,
+          "min": 0.055270599987125024,
+          "max": 0.06528909999178723
+        },
+        "encoder": {
+          "mean": 5.007500294595957e-05,
+          "stddev": 5.103117418340096e-06,
+          "median": 5.085000884719193e-05,
+          "p95": 5.569998756982386e-05,
+          "min": 4.290000651963055e-05,
+          "max": 5.569998756982386e-05
+        },
+        "brain": {
+          "mean": 0.19567709998955252,
+          "stddev": 0.008254808846956637,
+          "median": 0.19244154998159502,
+          "p95": 0.2095242000068538,
+          "min": 0.18830109998816624,
+          "max": 0.2095242000068538
+        },
+        "decoder": {
+          "mean": 3.002501034643501e-05,
+          "stddev": 7.900745170304628e-06,
+          "median": 2.8650014428421855e-05,
+          "p95": 4.199999966658652e-05,
+          "min": 2.0800012862309813e-05,
+          "max": 4.199999966658652e-05
+        },
+        "physics": {
+          "mean": 0.13024027499341173,
+          "stddev": 0.005322206175282785,
+          "median": 0.13037149999581743,
+          "p95": 0.13761379997595213,
+          "min": 0.12260430000605993,
+          "max": 0.13761379997595213
+        },
+        "recording": {
+          "mean": 0.0,
+          "stddev": 0.0,
+          "median": 0.0,
+          "p95": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "ipc_publish": {
+          "mean": 0.001789699999790173,
+          "stddev": 0.001875338830566465,
+          "median": 0.0013935500028310344,
+          "p95": 0.004371699993498623,
+          "min": 0.0,
+          "max": 0.004371699993498623
+        },
+        "total_window": {
+          "mean": 0.3944144750130363,
+          "stddev": 0.012402157941938635,
+          "median": 0.3941445500095142,
+          "p95": 0.4117940000141971,
+          "min": 0.37757480001891963,
+          "max": 0.4117940000141971
+        }
+      },
+      "peak_combined_memory_gb": 0.8637123107910156,
+      "telemetry_messages_sent": 2,
+      "recorder_finish_s": 0.0,
+      "stage_features": {
+        "synthetic_sensory_direct_to_encoder": false,
+        "real_flygym_camera_and_feature_extraction": true,
+        "mujoco_physics_step": true,
+        "lossless_parquet_recording": false,
+        "spawned_worker_and_bounded_telemetry_queue": true
+      },
+      "telemetry_messages_received_by_parent": 2,
+      "marginal_mean_window_s_vs_previous_stage": 0.13214275001519127
+    },
+    {
+      "type": "result",
+      "stage": "full_loop",
+      "initialization_s": 2.8672274999844376,
+      "windows": 4,
+      "warmup_windows": 1,
+      "control_window_s": 0.05,
+      "simulated_seconds_measured": 0.2,
+      "component_seconds": {
+        "sensory": {
+          "mean": 0.058185325004160404,
+          "stddev": 0.0014443412610741775,
+          "median": 0.058528399997157976,
+          "p95": 0.05980460002319887,
+          "min": 0.05587989999912679,
+          "max": 0.05980460002319887
+        },
+        "encoder": {
+          "mean": 4.9524998757988214e-05,
+          "stddev": 5.110960692300469e-06,
+          "median": 4.709999484475702e-05,
+          "p95": 5.830000736750662e-05,
+          "min": 4.5599997974932194e-05,
+          "max": 5.830000736750662e-05
+        },
+        "brain": {
+          "mean": 0.18594190000294475,
+          "stddev": 0.0032072038000582046,
+          "median": 0.18598630001361016,
+          "p95": 0.18992509998497553,
+          "min": 0.18186989999958314,
+          "max": 0.18992509998497553
+        },
+        "decoder": {
+          "mean": 2.4949993530754e-05,
+          "stddev": 3.756667179798853e-06,
+          "median": 2.3149987100623548e-05,
+          "p95": 3.1400006264448166e-05,
+          "min": 2.2099993657320738e-05,
+          "max": 3.1400006264448166e-05
+        },
+        "physics": {
+          "mean": 0.1255974499945296,
+          "stddev": 0.003457069523783246,
+          "median": 0.12422879999212455,
+          "p95": 0.13145139999687672,
+          "min": 0.12248079999699257,
+          "max": 0.13145139999687672
+        },
+        "recording": {
+          "mean": 0.00025260000984417275,
+          "stddev": 0.00010449113029229301,
+          "median": 0.00022470000840257853,
+          "p95": 0.00041190002229996026,
+          "min": 0.00014910000027157366,
+          "max": 0.00041190002229996026
+        },
+        "ipc_publish": {
+          "mean": 0.0016122000088216737,
+          "stddev": 0.0016256569104374384,
+          "median": 0.0014646000054199249,
+          "p95": 0.003519600024446845,
+          "min": 0.0,
+          "max": 0.003519600024446845
+        },
+        "total_window": {
+          "mean": 0.3779816000023857,
+          "stddev": 0.0019098270170178238,
+          "median": 0.37774895000620745,
+          "p95": 0.38039400000707246,
+          "min": 0.37603449999005534,
+          "max": 0.38039400000707246
+        }
+      },
+      "peak_combined_memory_gb": 0.8624992370605469,
+      "telemetry_messages_sent": 2,
+      "recorder_finish_s": 0.40566379998927005,
+      "stage_features": {
+        "synthetic_sensory_direct_to_encoder": false,
+        "real_flygym_camera_and_feature_extraction": true,
+        "mujoco_physics_step": true,
+        "lossless_parquet_recording": true,
+        "spawned_worker_and_bounded_telemetry_queue": true
+      },
+      "telemetry_messages_received_by_parent": 2,
+      "marginal_mean_window_s_vs_previous_stage": -0.016432875010650605
+    }
+  ]
+}

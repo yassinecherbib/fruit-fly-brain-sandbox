@@ -1,0 +1,59 @@
+{
+  "schema_version": "1.0",
+  "generated_utc": "2026-08-20T03:49:58.781120+00:00",
+  "policy": "largest candidate passing 300 s at >=1x, <10 GB, zero lost records, and descending propagation",
+  "results": [
+    {
+      "circuit_version": "fafb-v783-500",
+      "duration_s": 1.0,
+      "wall_seconds": 5.740354000008665,
+      "realtime_ratio": 0.17420528420346387,
+      "peak_memory_gb": 0.8159294128417969,
+      "recording_enabled": true,
+      "compound_eye_camera": "FlyGym bilateral raw vision",
+      "lost_records": 0,
+      "descending_spikes": 11,
+      "passed": false,
+      "failure": "preflight below realtime; five-minute soak skipped"
+    },
+    {
+      "circuit_version": "fafb-v783-1000",
+      "duration_s": 1.0,
+      "wall_seconds": 6.154393699980574,
+      "realtime_ratio": 0.1624855426462491,
+      "peak_memory_gb": 0.9019088745117188,
+      "recording_enabled": true,
+      "compound_eye_camera": "FlyGym bilateral raw vision",
+      "lost_records": 0,
+      "descending_spikes": 42,
+      "passed": false,
+      "failure": "preflight below realtime; five-minute soak skipped"
+    },
+    {
+      "circuit_version": "fafb-v783-2000",
+      "duration_s": 1.0,
+      "wall_seconds": 6.469381800008705,
+      "realtime_ratio": 0.15457427477825697,
+      "peak_memory_gb": 0.9288978576660156,
+      "recording_enabled": true,
+      "compound_eye_camera": "FlyGym bilateral raw vision",
+      "lost_records": 0,
+      "descending_spikes": 8,
+      "passed": false,
+      "failure": "preflight below realtime; five-minute soak skipped"
+    },
+    {
+      "circuit_version": "fafb-v783-5000",
+      "duration_s": 1.0,
+      "wall_seconds": 8.051127999991877,
+      "realtime_ratio": 0.12420619818750978,
+      "peak_memory_gb": 0.9996185302734375,
+      "recording_enabled": true,
+      "compound_eye_camera": "FlyGym bilateral raw vision",
+      "lost_records": 0,
+      "descending_spikes": 26,
+      "passed": false,
+      "failure": "preflight below realtime; five-minute soak skipped"
+    }
+  ]
+}

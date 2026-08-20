@@ -1,0 +1,27 @@
+{
+  "schema_version": "1.0",
+  "platform": "Windows x86-64",
+  "python": "3.14.6",
+  "execution_policy": {
+    "neural": "CPU only",
+    "mujoco": "CPU only",
+    "browser_gpu": "display only",
+    "soft_memory_gb": 10,
+    "hard_memory_gb": 12,
+    "brain_workers": 1
+  },
+  "pinned_components": {
+    "brian2": "2.10.1",
+    "flygym": "2.1.0 @ 38c8ec61034cd59bc5ba0de20688d4a3c0000d60",
+    "mujoco": "3.9.0",
+    "numpy": "2.5.2",
+    "pandas": "2.3.3",
+    "pyarrow": "22.0.0",
+    "fastapi": "0.141.1",
+    "uvicorn": "0.52.4",
+    "websockets": "16.1.1",
+    "psutil": "7.2.2"
+  },
+  "compiler_status": "Visual Studio Build Tools 2022/MSVC 14.44 and Windows SDK 10.0.26100 verified; Brian2 Cython is the live reduced-circuit default",
+  "lock_file": "requirements-lock.txt"
+}

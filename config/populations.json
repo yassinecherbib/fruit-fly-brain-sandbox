@@ -1,0 +1,1065 @@
+{
+  "schema_version": "2.0",
+  "registry_version": "fafb-v783-evidence-2026-08-20",
+  "dataset": "FAFB",
+  "snapshot": "783",
+  "side_policy": "Official soma side from flyconnectome annotations, in the fly's perspective; never inferred from row order or root ID.",
+  "populations": {
+    "visual_threat": {
+      "role": "camera-derived looming angular expansion velocity input",
+      "coupling_enabled": true,
+      "disabled_reason": null,
+      "confidence": "high",
+      "selection_query": "cell_type == LC4",
+      "source_snapshot": "783",
+      "source_file": "Supplemental_file1_neuron_annotations.tsv",
+      "source_sha256": "9a4f8b2f843196074431ebd7cd883536afa1be86c8a4ce90970441e8be81d1be",
+      "evidence_citations": [
+        "https://doi.org/10.1016/j.neuron.2017.05.036",
+        "https://github.com/flyconnectome/flywire_annotations"
+      ],
+      "neurons": [
+        {
+          "flywire_id": 720575940605598892,
+          "side": "left",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940610522009,
+          "side": "left",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940611134833,
+          "side": "left",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940612518055,
+          "side": "left",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940612580977,
+          "side": "left",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940613256863,
+          "side": "left",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940613260959,
+          "side": "left",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940614572742,
+          "side": "left",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940614914107,
+          "side": "left",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940615053580,
+          "side": "left",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940615127227,
+          "side": "left",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940615462587,
+          "side": "left",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940615575007,
+          "side": "left",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940616713355,
+          "side": "left",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940617026260,
+          "side": "left",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940617176321,
+          "side": "left",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940617266722,
+          "side": "left",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940618002644,
+          "side": "left",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940618312606,
+          "side": "left",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940618676440,
+          "side": "left",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940618723749,
+          "side": "left",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940618807105,
+          "side": "left",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940619397542,
+          "side": "left",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940620795728,
+          "side": "left",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940620903551,
+          "side": "left",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940622108001,
+          "side": "left",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940622531767,
+          "side": "left",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940622939836,
+          "side": "left",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940624017251,
+          "side": "left",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940624111763,
+          "side": "left",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940625038090,
+          "side": "left",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940625934973,
+          "side": "left",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940625991043,
+          "side": "left",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940626605200,
+          "side": "left",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940626626895,
+          "side": "left",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940626916936,
+          "side": "left",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940627519107,
+          "side": "left",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940628064260,
+          "side": "left",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940628081541,
+          "side": "left",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940628454522,
+          "side": "left",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940628462340,
+          "side": "left",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940628699560,
+          "side": "left",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940629753807,
+          "side": "left",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940630484495,
+          "side": "left",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940630851036,
+          "side": "left",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940630998339,
+          "side": "left",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940631338271,
+          "side": "left",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940632769180,
+          "side": "left",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940633580384,
+          "side": "left",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940634517856,
+          "side": "left",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940638456227,
+          "side": "left",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940638496720,
+          "side": "left",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940640612480,
+          "side": "left",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940649229433,
+          "side": "left",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940603637438,
+          "side": "right",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940612093351,
+          "side": "right",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940612323025,
+          "side": "right",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940612380723,
+          "side": "right",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940612498129,
+          "side": "right",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940612968421,
+          "side": "right",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940613609484,
+          "side": "right",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940613638041,
+          "side": "right",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940614582946,
+          "side": "right",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940615232217,
+          "side": "right",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940616066705,
+          "side": "right",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940617348379,
+          "side": "right",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940618234704,
+          "side": "right",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940618234715,
+          "side": "right",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940618266459,
+          "side": "right",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940618267227,
+          "side": "right",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940618275520,
+          "side": "right",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940618709158,
+          "side": "right",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940620314221,
+          "side": "right",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940620314612,
+          "side": "right",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940620731380,
+          "side": "right",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940621145821,
+          "side": "right",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940621522458,
+          "side": "right",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940621753579,
+          "side": "right",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940622330582,
+          "side": "right",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940624790781,
+          "side": "right",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940624856762,
+          "side": "right",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940625841351,
+          "side": "right",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940625845447,
+          "side": "right",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940625906702,
+          "side": "right",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940625932421,
+          "side": "right",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940626553596,
+          "side": "right",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940628419527,
+          "side": "right",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940628518400,
+          "side": "right",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940628599895,
+          "side": "right",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940628606713,
+          "side": "right",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940628891863,
+          "side": "right",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940629964591,
+          "side": "right",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940630154660,
+          "side": "right",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940631032657,
+          "side": "right",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940632475449,
+          "side": "right",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940632715234,
+          "side": "right",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940633013355,
+          "side": "right",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940633218863,
+          "side": "right",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940635835967,
+          "side": "right",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940636957006,
+          "side": "right",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940639817947,
+          "side": "right",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940641213824,
+          "side": "right",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940645821316,
+          "side": "right",
+          "type": "LC4"
+        },
+        {
+          "flywire_id": 720575940652611745,
+          "side": "right",
+          "type": "LC4"
+        }
+      ]
+    },
+    "attractive_odor": {
+      "role": "bilateral vinegar-attraction olfactory receptor input",
+      "coupling_enabled": true,
+      "disabled_reason": null,
+      "confidence": "high for low-concentration vinegar; concentration-dependent",
+      "selection_query": "cell_type == ORN_DM1",
+      "source_snapshot": "783",
+      "source_file": "Supplemental_file1_neuron_annotations.tsv",
+      "source_sha256": "9a4f8b2f843196074431ebd7cd883536afa1be86c8a4ce90970441e8be81d1be",
+      "evidence_citations": [
+        "https://pmc.ncbi.nlm.nih.gov/articles/PMC2702439/",
+        "https://github.com/flyconnectome/flywire_annotations"
+      ],
+      "neurons": [
+        {
+          "flywire_id": 720575940605328230,
+          "side": "left",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940606001074,
+          "side": "left",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940607927817,
+          "side": "left",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940614559163,
+          "side": "left",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940619419757,
+          "side": "left",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940620071872,
+          "side": "left",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940620574305,
+          "side": "left",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940622276791,
+          "side": "left",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940622281399,
+          "side": "left",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940622651389,
+          "side": "left",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940623942119,
+          "side": "left",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940624223888,
+          "side": "left",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940625821758,
+          "side": "left",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940626779644,
+          "side": "left",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940626868818,
+          "side": "left",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940627253865,
+          "side": "left",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940627316303,
+          "side": "left",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940627526735,
+          "side": "left",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940627996315,
+          "side": "left",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940628621316,
+          "side": "left",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940628800277,
+          "side": "left",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940629350782,
+          "side": "left",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940629918762,
+          "side": "left",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940630496975,
+          "side": "left",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940630664273,
+          "side": "left",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940631240296,
+          "side": "left",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940632224031,
+          "side": "left",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940635146926,
+          "side": "left",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940635562096,
+          "side": "left",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940636187054,
+          "side": "left",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940637472053,
+          "side": "left",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940639427416,
+          "side": "left",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940642284704,
+          "side": "left",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940643980910,
+          "side": "left",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940645824035,
+          "side": "left",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940610059726,
+          "side": "right",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940614102930,
+          "side": "right",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940614522847,
+          "side": "right",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940615723350,
+          "side": "right",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940616546333,
+          "side": "right",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940617351990,
+          "side": "right",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940617577797,
+          "side": "right",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940617825563,
+          "side": "right",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940618539422,
+          "side": "right",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940618696920,
+          "side": "right",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940619451233,
+          "side": "right",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940619702337,
+          "side": "right",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940619789248,
+          "side": "right",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940619844534,
+          "side": "right",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940620028788,
+          "side": "right",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940622262593,
+          "side": "right",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940622564621,
+          "side": "right",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940622891923,
+          "side": "right",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940624045155,
+          "side": "right",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940624689336,
+          "side": "right",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940626976522,
+          "side": "right",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940627163560,
+          "side": "right",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940628429056,
+          "side": "right",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940628749111,
+          "side": "right",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940629728732,
+          "side": "right",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940631217782,
+          "side": "right",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940633471839,
+          "side": "right",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940633509407,
+          "side": "right",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940635757936,
+          "side": "right",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940636093541,
+          "side": "right",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940639080526,
+          "side": "right",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940643977070,
+          "side": "right",
+          "type": "ORN_DM1"
+        },
+        {
+          "flywire_id": 720575940647088004,
+          "side": "right",
+          "type": "ORN_DM1"
+        }
+      ]
+    },
+    "temperature_warm": {
+      "role": "warming-responsive aristal thermosensory input",
+      "coupling_enabled": true,
+      "disabled_reason": null,
+      "confidence": "high",
+      "selection_query": "cell_type == TRN_VP2",
+      "source_snapshot": "783",
+      "source_file": "Supplemental_file1_neuron_annotations.tsv",
+      "source_sha256": "9a4f8b2f843196074431ebd7cd883536afa1be86c8a4ce90970441e8be81d1be",
+      "evidence_citations": [
+        "https://pmc.ncbi.nlm.nih.gov/articles/PMC7443704/",
+        "https://github.com/flyconnectome/flywire_annotations"
+      ],
+      "neurons": [
+        {
+          "flywire_id": 720575940615856345,
+          "side": "left",
+          "type": "TRN_VP2"
+        },
+        {
+          "flywire_id": 720575940638389437,
+          "side": "left",
+          "type": "TRN_VP2"
+        },
+        {
+          "flywire_id": 720575940646372228,
+          "side": "left",
+          "type": "TRN_VP2"
+        },
+        {
+          "flywire_id": 720575940611720362,
+          "side": "right",
+          "type": "TRN_VP2"
+        },
+        {
+          "flywire_id": 720575940617041728,
+          "side": "right",
+          "type": "TRN_VP2"
+        },
+        {
+          "flywire_id": 720575940619930534,
+          "side": "right",
+          "type": "TRN_VP2"
+        },
+        {
+          "flywire_id": 720575940636878254,
+          "side": "right",
+          "type": "TRN_VP2"
+        }
+      ]
+    },
+    "temperature_cool": {
+      "role": "cooling-responsive aristal thermosensory input",
+      "coupling_enabled": true,
+      "disabled_reason": null,
+      "confidence": "high",
+      "selection_query": "cell_type starts_with TRN_VP3",
+      "source_snapshot": "783",
+      "source_file": "Supplemental_file1_neuron_annotations.tsv",
+      "source_sha256": "9a4f8b2f843196074431ebd7cd883536afa1be86c8a4ce90970441e8be81d1be",
+      "evidence_citations": [
+        "https://pmc.ncbi.nlm.nih.gov/articles/PMC7443704/",
+        "https://github.com/flyconnectome/flywire_annotations"
+      ],
+      "neurons": [
+        {
+          "flywire_id": 720575940613191591,
+          "side": "left",
+          "type": "TRN_VP3a"
+        },
+        {
+          "flywire_id": 720575940616999069,
+          "side": "left",
+          "type": "TRN_VP3a"
+        },
+        {
+          "flywire_id": 720575940622972820,
+          "side": "left",
+          "type": "TRN_VP3b"
+        },
+        {
+          "flywire_id": 720575940625293514,
+          "side": "left",
+          "type": "TRN_VP3a"
+        },
+        {
+          "flywire_id": 720575940621659563,
+          "side": "right",
+          "type": "TRN_VP3a"
+        },
+        {
+          "flywire_id": 720575940621831804,
+          "side": "right",
+          "type": "TRN_VP3a"
+        },
+        {
+          "flywire_id": 720575940627135306,
+          "side": "right",
+          "type": "TRN_VP3b"
+        },
+        {
+          "flywire_id": 720575940627677258,
+          "side": "right",
+          "type": "TRN_VP3a"
+        },
+        {
+          "flywire_id": 720575940650751873,
+          "side": "right",
+          "type": "TRN_VP3a"
+        }
+      ]
+    },
+    "descending_forward": {
+      "role": "bilateral forward-walking initiation readout",
+      "coupling_enabled": true,
+      "disabled_reason": null,
+      "confidence": "high",
+      "selection_query": "cell_type == DNp09",
+      "source_snapshot": "783",
+      "source_file": "Supplemental_file1_neuron_annotations.tsv",
+      "source_sha256": "9a4f8b2f843196074431ebd7cd883536afa1be86c8a4ce90970441e8be81d1be",
+      "evidence_citations": [
+        "https://pmc.ncbi.nlm.nih.gov/articles/PMC9435592/",
+        "https://github.com/flyconnectome/flywire_annotations"
+      ],
+      "neurons": [
+        {
+          "flywire_id": 720575940635872101,
+          "side": "left",
+          "type": "DNp09"
+        },
+        {
+          "flywire_id": 720575940627652358,
+          "side": "right",
+          "type": "DNp09"
+        }
+      ]
+    },
+    "descending_steering": {
+      "role": "right-minus-left high-gain steering readout",
+      "coupling_enabled": true,
+      "disabled_reason": null,
+      "confidence": "high",
+      "selection_query": "cell_type == DNa02",
+      "source_snapshot": "783",
+      "source_file": "Supplemental_file1_neuron_annotations.tsv",
+      "source_sha256": "9a4f8b2f843196074431ebd7cd883536afa1be86c8a4ce90970441e8be81d1be",
+      "evidence_citations": [
+        "https://pmc.ncbi.nlm.nih.gov/articles/PMC12279373/",
+        "https://github.com/flyconnectome/flywire_annotations"
+      ],
+      "neurons": [
+        {
+          "flywire_id": 720575940629327659,
+          "side": "left",
+          "type": "DNa02"
+        },
+        {
+          "flywire_id": 720575940604737708,
+          "side": "right",
+          "type": "DNa02"
+        }
+      ]
+    }
+  }
+}

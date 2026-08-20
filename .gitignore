@@ -1,0 +1,33 @@
+# Local Python environments and caches
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.pytest-tmp/
+
+# Local editor and operating-system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Secrets and machine-local configuration
+.env
+.env.*
+!.env.example
+
+# Downloaded upstream repositories and large source datasets are reproduced by
+# scripts/bootstrap.ps1 and must not be nested inside this repository.
+vendor/
+data/
+runs/
+
+# Local build/coverage outputs
+build/
+dist/
+*.egg-info/
+.coverage
+htmlcov/
+
+# Accidental shell artifact from an earlier local smoke invocation.
+0.5,reset=v

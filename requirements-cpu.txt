@@ -1,0 +1,5 @@
+# CPU integration dependency added after the base scientific stack. FlyGym is
+# installed from the pinned clone by scripts/setup-python.ps1.
+# Brian2 2.10 provides a CPython 3.14 Windows wheel; older paper-era pins
+# force a source build and are not installable on this machine.
+brian2>=2.10,<2.11
