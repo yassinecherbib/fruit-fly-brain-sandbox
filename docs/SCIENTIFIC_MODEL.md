@@ -1,0 +1,71 @@
+# Scientific model and evidence boundaries
+
+## Snapshot and evidence registry
+
+The runtime is pinned to the female adult fly FAFB snapshot **v783**. `config/populations.json` is the authoritative registry for sensor and descending-output populations. It records FlyWire IDs, official soma side, type, role, confidence, selection query, source hash, and citations.
+
+| Registry population | Count | Runtime role |
+| --- | ---: | --- |
+| `visual_threat` | 104 | LC4 looming/threat input |
+| `attractive_odor` | 68 | bilateral DM1/Or42b odor input |
+| `temperature_warm` | 7 | VP2 warming input |
+| `temperature_cool` | 9 | VP3 cooling input |
+| `descending_forward` | 2 | bilateral DNp09 forward initiation |
+| `descending_steering` | 2 | bilateral DNa02 right-minus-left steering |
+
+There are 192 distinct evidence seeds. `EvidenceRegistry.validate()` rejects wrong snapshots, empty enabled populations, duplicate IDs across populations, invalid sides, and wrong counts for required populations.
+
+## Reduced circuit construction
+
+`scripts/build_circuits.py` creates nested deterministic candidates with 500, 1,000, 2,000, and 5,000 neurons. The builder starts with all evidence seeds, retains weighted edges with at least five synapses, preserves signed neurotransmitter direction and recurrent edges, searches sensory-to-DNp09/DNa02 paths up to four hops, then adds strongly connected boundary neurons until the requested size. Weighted degree and root ID provide deterministic tie breaking. Each compressed JSON circuit stores edge arrays, region weights, seed IDs, path metadata, and the snapshot.
+
+These circuits are evidence-preserving research candidates, not a claim that the complete 138,639-neuron v783 graph has been reduced without scientific loss.
+
+## Sensory pipeline
+
+The world-to-brain boundary accepts normalized `SensoryFrame` values only.
+
+### Vision
+
+The FlyGym body contains a non-colliding dark mocap sphere as a visual threat. Its position is used to place the object in MuJoCo and to render bilateral raw RGB camera frames. `CompoundEyeSensor.observe_camera()` samples a 24×32 grid per eye before grayscale conversion, computes luminance, frame change, centroid motion, and dark-area expansion, and returns normalized values. Threat coordinates are not passed to the encoder.
+
+### Odor
+
+`EnvironmentState` evaluates a deterministic Gaussian-like field with source type/position, radius, intensity, diffusion, temporal decay, and elapsed time. It samples concentration at two lateral antenna positions. `SensoryEncoder` receives left/right concentration, not source coordinates.
+
+### Temperature
+
+Uniform temperature above 25 °C drives VP2; below 25 °C drives VP3. Temperature is not a direct motor, body, or physics input.
+
+## Brian2 model
+
+`PersistentBrian2Brain` creates a persistent Brian2 network once per worker and advances it in control windows. Its LIF equations are:
+
+```text
+dv/dt = (v0 - v + g) / membrane_time_constant
+dg/dt = -g / synaptic_time_constant
+```
+
+Current defaults are 0.1 ms Brian2 timestep, 20 ms membrane constant, 5 ms conductance constant, 2.2 ms refractory period, 1.8 ms synaptic delay, -52 mV reset/rest, -45 mV threshold, signed weight `0.275 mV × synapse_count`, sensory input up to 150 Hz, and 2 Hz background input. Brian2's Cython target is the preferred compiled CPU backend; NumPy is portable fallback. CUDA is intentionally disabled by policy.
+
+## Motor bridge
+
+The decoder computes:
+
+```text
+forward = mean(DNp09 rates) - 2 Hz baseline
+turn    = mean(right DNa02 rates) - mean(left DNa02 rates)
+```
+
+It applies a 1 Hz deadband, gains (`0.035` forward and `0.025` turn), clipping to `[-1, 1]`, and `walk`/`stand` selection. A disconnected brain returns a neutral command. `FlyGymVNCProxy` converts this high-level signal into left/right locomotion-controller inputs. It does not simulate VNC neurons or individual leg motor neurons.
+
+## Physical validity
+
+Production uses the official/pinned 0.1 ms MuJoCo timestep (500 physics steps per 50 ms control window). The physics validation report found no relaxed timestep from 0.25 to 2 ms that passed all trajectory, contact, gait, penetration, finite-state, and velocity checks. Larger values require an explicit experimental flag and are excluded from live qualification.
+
+## What the measurements mean
+
+- The causality report proves that paired deterministic sensory drives change descending spike counts through retained paths. It is a model connectivity result, not a biological behavior claim.
+- Neuropil values are synapse-weighted firing-rate proxies, not calcium imaging.
+- Body movement is a hybrid VNC/leg-pattern proxy, not a complete VNC model.
+- A real-time ratio is simulated seconds divided by wall seconds. A value below 1 cannot safely drive a real-time body.
