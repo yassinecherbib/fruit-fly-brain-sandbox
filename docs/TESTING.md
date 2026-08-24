@@ -53,6 +53,6 @@ If none qualifies, `/api/runs` returns `409` and the UI disables Start. The chec
 - `benchmark_vision.py` compares native rendering and feature-reduction variants while checking sensory trace fidelity.
 - `benchmark_physics_timestep.py` compares relaxed timesteps against the 0.1 ms reference using kinematics, contacts, gait alternation, penetration, and finite-state checks.
 - `profile_physics_ceiling.py` separates controller/observation/native MuJoCo timing and records variance.
-- `kaggle_full_graph_probe.py` measures compile/load/simulation/I/O/storage feasibility on free Kaggle compute before any application-specific GPU backend is built.
+- `kaggle_full_graph_probe.py` measures compile/load/simulation/I/O/storage feasibility on free Kaggle compute before any application-specific GPU backend is built. The 24 August 2026 P100 execution passed all gates; its checked-in evidence is `config/kaggle_full_graph_feasibility.json`.
 
 The JSON reports in `config/` are evidence snapshots, not live telemetry. Regenerate them when hardware, dependencies, or scientific inputs change.

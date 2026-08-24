@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -74,14 +75,116 @@ def sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def install_pygenn() -> None:
-    try:
-        import pygenn  # noqa: F401
+def configure_cuda_path() -> Path:
+    """Expose Kaggle's CUDA toolkit to GeNN's source build.
 
-        return
+    GeNN 5.4 only builds its ``cuda_backend`` extension when ``CUDA_PATH``
+    points at a real toolkit directory. Kaggle puts ``nvcc`` on ``PATH`` but
+    does not currently export ``CUDA_PATH``, which otherwise produces a
+    CPU-only PyGeNN wheel and a later ``KeyError: 'cuda'``.
+    """
+
+    configured = os.environ.get("CUDA_PATH")
+    if configured and Path(configured).is_dir():
+        cuda_path = Path(configured)
+    else:
+        nvcc = shutil.which("nvcc")
+        if not nvcc:
+            raise RuntimeError("nvcc is unavailable; a CUDA Kaggle runtime is required")
+        cuda_path = Path(nvcc).resolve().parent.parent
+        os.environ["CUDA_PATH"] = str(cuda_path)
+    if not (cuda_path / "include").is_dir() or not (cuda_path / "lib64").is_dir():
+        raise RuntimeError(f"CUDA_PATH does not contain a complete toolkit: {cuda_path}")
+    configure_cuda_linker()
+    print(f"Configured CUDA_PATH={cuda_path}", flush=True)
+    return cuda_path
+
+
+def configure_cuda_linker() -> Path:
+    """Make Kaggle's CUDA driver discoverable by GeNN's wheel linker.
+
+    Kaggle currently provides the runtime driver as ``libcuda.so.1`` but not
+    the unversioned ``libcuda.so`` development symlink requested by GeNN 5.4's
+    ``-lcuda`` link flag. Create that name in a user-owned directory and add it
+    to GCC's library search path. The link targets the real driver library, not
+    a copied binary or a system-directory modification.
+    """
+
+    driver_library: Path | None = None
+    for candidate in (
+        Path("/usr/lib/x86_64-linux-gnu/libcuda.so.1"),
+        Path("/usr/lib64/nvidia/libcuda.so.1"),
+        Path("/usr/local/nvidia/lib64/libcuda.so.1"),
+    ):
+        if candidate.exists():
+            driver_library = candidate.resolve()
+            break
+    if driver_library is None:
+        ldconfig = capture(["ldconfig", "-p"])
+        match = re.search(r"libcuda\.so\.1[^=]*=>\s*(\S+)", ldconfig)
+        if match:
+            candidate = Path(match.group(1))
+            if candidate.exists():
+                driver_library = candidate.resolve()
+    if driver_library is None:
+        raise RuntimeError("CUDA driver library libcuda.so.1 is unavailable")
+
+    link_dir = Path("/kaggle/working/.cuda-link")
+    link_dir.mkdir(parents=True, exist_ok=True)
+    linker_name = link_dir / "libcuda.so"
+    if linker_name.is_symlink() or linker_name.exists():
+        if linker_name.resolve() != driver_library:
+            linker_name.unlink()
+    if not linker_name.exists():
+        linker_name.symlink_to(driver_library)
+
+    existing = os.environ.get("LIBRARY_PATH", "")
+    entries = [entry for entry in existing.split(os.pathsep) if entry]
+    if str(link_dir) not in entries:
+        os.environ["LIBRARY_PATH"] = os.pathsep.join([str(link_dir), *entries])
+    print(
+        f"Configured CUDA linker shim {linker_name} -> {driver_library}",
+        flush=True,
+    )
+    return linker_name
+
+
+def install_pygenn() -> None:
+    configure_cuda_path()
+    try:
+        from pygenn.genn_model import backend_modules
+
+        if "cuda" in backend_modules:
+            return
     except ImportError:
         pass
-    run([sys.executable, "-m", "pip", "install", PYGENN_ARCHIVE])
+    # A cached wheel may have been built before CUDA_PATH was set. Force a
+    # clean source rebuild so the cuda_backend extension is included.
+    run(
+        [
+            sys.executable,
+            "-m",
+            "pip",
+            "install",
+            "--verbose",
+            "--no-cache-dir",
+            "--force-reinstall",
+            "--no-deps",
+            PYGENN_ARCHIVE,
+        ]
+    )
+    run(
+        [
+            sys.executable,
+            "-c",
+            (
+                "from pygenn.genn_model import backend_modules; "
+                "assert 'cuda' in backend_modules, "
+                "f'PyGeNN CUDA backend missing: {tuple(backend_modules)}'; "
+                "print('PyGeNN backends:', tuple(backend_modules))"
+            ),
+        ]
+    )
 
 
 def prepare_upstream(workdir: Path) -> Path:
@@ -204,9 +307,23 @@ def main() -> int:
     args.workdir.mkdir(parents=True, exist_ok=True)
 
     started = time.perf_counter()
+    cuda_path = configure_cuda_path()
     hardware = {
         "platform": platform.platform(),
         "python": sys.version,
+        "cuda_path": str(cuda_path),
+        "cuda_libraries": capture(
+            [
+                "bash",
+                "-lc",
+                (
+                    "ldconfig -p | grep -E 'libcuda|libcudart' || true; "
+                    "find /usr/local/cuda/lib64 /usr/lib/x86_64-linux-gnu "
+                    "-maxdepth 1 -name 'libcuda.so*' -o -name 'libcudart.so*' "
+                    "2>/dev/null | sort"
+                ),
+            ]
+        ),
         "nvidia_smi": capture(["nvidia-smi"]),
         "nvcc": capture(["nvcc", "--version"]),
         "gpp": capture(["g++", "--version"]),

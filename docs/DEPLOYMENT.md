@@ -16,7 +16,7 @@ The application depends on long-lived native processes, Brian2 code generation, 
 
 ## Free-compute/offline workflow
 
-The repository includes a generated Kaggle notebook and probe for measuring the complete v783 graph under free GPU/session limits. The probe is a feasibility gate, not an accepted live backend: it must first measure compilation, graph loading, throughput, spike-recording volume, projected wall time, and storage. See [FREE_COMPUTE_FEASIBILITY.md](../FREE_COMPUTE_FEASIBILITY.md).
+The repository includes a generated Kaggle notebook and probe for measuring the complete v783 graph under free GPU/session limits. The gate passed on a free P100: the verified 138,639-neuron/15,091,983-edge graph sustained `3.1346x` real time without recording and `1.9050x` with lossless spike recording in the ten-second trials. This authorizes an exact-recurrence GPU prototype, but the probe remains a neural-only upstream Euler measurement rather than an accepted live or embodied backend. See [FREE_COMPUTE_FEASIBILITY.md](../FREE_COMPUTE_FEASIBILITY.md) and [`config/kaggle_full_graph_feasibility.json`](../config/kaggle_full_graph_feasibility.json).
 
 ## Startup and shutdown
 

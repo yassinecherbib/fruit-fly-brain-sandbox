@@ -1,5 +1,30 @@
 # Zero-cost full-brain feasibility gate
 
+## Measured decision
+
+**The step-zero gate passed on 24 August 2026.** Kaggle kernel version 4 ran
+the verified complete graph on a free Tesla P100 (16 GiB):
+
+| Trial | Simulation time | Real-time ratio | Recording |
+| --- | ---: | ---: | --- |
+| 1 simulated second | 5.444 s | 0.1837x | off |
+| 10 simulated seconds | 3.190 s | 3.1346x | off |
+| 10 simulated seconds | 5.249 s | 1.9050x | lossless spike Parquet |
+
+The short one-second result is dominated by first-run GPU warm-up and is not
+the sustained rate. The recorded ten-second run produced 173,131 spike rows in
+a 1,045,761-byte Parquet file. From that measured run, one five-minute neural
+experiment projects to 4.23 wall-clock minutes and 0.0292 GiB of spike data;
+three seeds project to 0.212 GPU hours. All compile/load, session, weekly quota,
+and storage gates passed.
+
+The machine-readable evidence is
+[`config/kaggle_full_graph_feasibility.json`](config/kaggle_full_graph_feasibility.json),
+and the private executed notebook is
+<https://www.kaggle.com/code/yassinepg1/fafb-v783-full-graph-feasibility>.
+This result authorizes the exact-recurrence prototype. It does **not** yet
+qualify the complete embodied application for live operation.
+
 ## Decision being tested
 
 The application has a strict budget of **$0**. Before implementing a new CUDA
@@ -95,11 +120,11 @@ The project uses stricter limits than Kaggle's advertised maximums:
 These conditions are calculated from the measured recorded run, rather than
 from the published RTX 4070 number.
 
-## Step-zero probe
+## Reproducing the step-zero probe
 
-Upload `notebooks/kaggle_full_graph_feasibility.ipynb` to Kaggle, enable
-Internet, and choose a P100 GPU. If P100 is unavailable or cannot compile with
-the provided CUDA toolkit, restart on T4 x2; this first probe uses one T4.
+Push `notebooks/kaggle_full_graph_feasibility.ipynb` with the Kaggle CLI or
+upload it through Kaggle, enable Internet, and choose a P100 GPU. If P100 is
+unavailable, restart on T4 x2; this probe uses only one GPU.
 
 The notebook performs only these actions:
 
@@ -114,15 +139,18 @@ The notebook performs only these actions:
    rate, bytes per spike, and five-minute storage;
 8. writes `full-graph-feasibility-report.json` and the raw benchmark CSV.
 
-This should consume minutes of quota if the published premise is even roughly
-valid. It stops with a failing gate if compilation, full-graph loading, session
-duration, weekly quota, or storage is not viable.
+Kaggle's August 2026 image required two build accommodations that are automated
+by the probe: deriving `CUDA_PATH` from `nvcc`, and creating a user-space
+`libcuda.so` linker name pointing to Kaggle's real `libcuda.so.1`. No system
+CUDA files are changed. The first successful execution used about 8.1 wall
+minutes including PyGeNN installation and compilation.
 
 ## Decision after the probe
 
-Proceed to an application-specific exact PyGeNN prototype only when every
-step-zero gate passes. Passing does **not** qualify live mode: the probe still
-uses the upstream sugar stimulus and approximate Euler recurrence.
+Every step-zero gate passed, so the next authorized task is an
+application-specific exact PyGeNN prototype. Passing does **not** qualify live
+mode: the probe still uses the upstream sugar stimulus and approximate Euler
+recurrence.
 
 If it passes, the next measurement is a minimal exact-recurrence prototype with
 the application's 188 sensory neurons, first using predetermined spike trains

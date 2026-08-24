@@ -22,6 +22,13 @@ The live dashboard is intentionally unavailable in the checked-in benchmark stat
 
 The complete model data currently contains 138,639 neuron rows and 15,091,983 weighted directed edges (54,492,922 anatomical contacts). The reduced circuits are not the complete brain; they are deterministic evidence-preserving candidates for live experiments.
 
+The zero-cost GPU feasibility gate has passed: the verified complete graph ran
+on a free Kaggle P100 at `3.1346x` real time without spike output and `1.9050x`
+while recording lossless spike Parquet over a ten-second trial. This validates
+the direct-GeNN foundation and authorizes an exact-recurrence GPU prototype; it
+does not yet make the embodied dashboard or its current Brian2 backend real
+time. See [Free-compute feasibility](FREE_COMPUTE_FEASIBILITY.md).
+
 ## Technology stack
 
 - Python 3.14.6 on Windows x86-64 (the verified environment)

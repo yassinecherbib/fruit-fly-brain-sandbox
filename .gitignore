@@ -4,6 +4,7 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 .pytest-tmp/
+.kaggle-probe-submit/
 
 # Local editor and operating-system files
 .vscode/

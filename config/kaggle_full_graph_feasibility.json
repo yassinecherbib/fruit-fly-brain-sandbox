@@ -1,0 +1,76 @@
+{
+  "schema_version": "1.0",
+  "result": "pass",
+  "measured_at_utc": "2026-08-24T01:41:44Z",
+  "kaggle": {
+    "kernel": "yassinepg1/fafb-v783-full-graph-feasibility",
+    "kernel_version": 4,
+    "url": "https://www.kaggle.com/code/yassinepg1/fafb-v783-full-graph-feasibility",
+    "gpu": "Tesla P100-PCIE-16GB",
+    "driver": "580.159.04",
+    "cuda_driver_compatibility": "13.0",
+    "cuda_toolkit": "12.8",
+    "python": "3.12.13",
+    "compiler": "GCC 11.4.0"
+  },
+  "software": {
+    "pygenn": "5.4.0",
+    "upstream_repository": "https://github.com/eonsystemspbc/fly-brain.git",
+    "upstream_commit": "680b7b3d8d1134bf3cbd289b892cf5d37f097d34"
+  },
+  "graph": {
+    "neurons": 138639,
+    "aggregated_directed_edges": 15091983,
+    "represented_anatomical_contacts": 54492922,
+    "sha256": {
+      "data/2025_Completeness_783.csv": "52b0ac6094cd32c546f8d4c341e094376f48f4e791f8db9b166de5dff8199ea4",
+      "data/2025_Connectivity_783.parquet": "efeb23fb99098e9c390f6869969b2a121a2ee92c833cfc45ecb2c1d8e1af0347"
+    }
+  },
+  "measurements": {
+    "one_second_no_recording": {
+      "setup_seconds": 14.336,
+      "build_seconds": 18.541,
+      "simulation_seconds": 5.444,
+      "total_seconds": 38.321,
+      "realtime_ratio": 0.1837
+    },
+    "ten_seconds_no_recording": {
+      "setup_seconds": 14.027,
+      "build_seconds": 17.4,
+      "simulation_seconds": 3.19,
+      "total_seconds": 34.618,
+      "realtime_ratio": 3.1346
+    },
+    "ten_seconds_with_lossless_spike_recording": {
+      "setup_seconds": 15.027,
+      "build_seconds": 17.438,
+      "simulation_seconds": 5.249,
+      "total_seconds": 39.843,
+      "realtime_ratio": 1.905,
+      "spikes": 173131,
+      "active_neurons": 438,
+      "parquet_bytes": 1045761,
+      "compressed_bytes_per_spike": 6.040287412421808
+    }
+  },
+  "five_minute_projection": {
+    "wall_hours_one_seed": 0.07050425415573057,
+    "wall_minutes_one_seed": 4.230255249343834,
+    "wall_hours_three_seeds": 0.2115127624671917,
+    "spike_gib_one_seed": 0.029218224808573723
+  },
+  "gates": {
+    "compile_and_full_graph_load": true,
+    "session_viable": true,
+    "weekly_quota_viable": true,
+    "storage_viable": true,
+    "proceed_to_exact_backend": true
+  },
+  "limitations": [
+    "This measures the upstream direct-GeNN Euler kernel, not the application's exact Brian2 recurrence.",
+    "The stimulus is the upstream sugar experiment, not the embodied camera, odor, temperature, MuJoCo, and recording loop.",
+    "The ten-second trial is a feasibility measurement, not a five-minute live-mode qualification.",
+    "The first one-second run includes GPU warm-up effects and is not representative of sustained throughput."
+  ]
+}
