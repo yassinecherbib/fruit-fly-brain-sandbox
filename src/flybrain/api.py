@@ -5,7 +5,7 @@ import queue
 from pathlib import Path
 from typing import Any, Literal
 
-from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
@@ -68,7 +68,9 @@ class EnvironmentPatch(StrictModel):
 
 
 class OfflineRequest(StrictModel):
-    duration_ms: Literal[5, 10, 25, 50] = 5
+    backend: Literal["brian2_numpy", "kaggle_genn"] = "brian2_numpy"
+    duration_ms: Literal[5, 10, 25, 50] | None = None
+    duration_s: Literal[10, 60, 300] | None = None
     seed: int = Field(0, ge=0)
 
 
@@ -158,7 +160,14 @@ def get_run(run_id: str) -> Any:
 @app.post("/api/offline-jobs", status_code=202)
 def create_offline_job(request: OfflineRequest) -> Any:
     try:
-        return offline.create(request.duration_ms, request.seed)
+        # Omitted fields retain the historical 5 ms local Brian2 behavior.
+        duration_ms = 5 if request.backend == "brian2_numpy" and request.duration_ms is None else request.duration_ms
+        return offline.create(
+            duration_ms,
+            request.seed,
+            backend=request.backend,
+            duration_s=request.duration_s,
+        )
     except (RuntimeError, ValueError) as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
@@ -169,6 +178,20 @@ def get_offline_job(job_id: str) -> Any:
         return offline.poll(job_id)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail="offline job not found") from exc
+
+
+@app.get("/api/offline-jobs/{job_id}/frames")
+def get_offline_frames(
+    job_id: str,
+    cursor: int = Query(0, ge=0),
+    limit: int = Query(500, ge=1, le=500),
+) -> Any:
+    try:
+        return jsonable(offline.frames(job_id, cursor, limit))
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="offline job not found") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 @app.websocket("/ws/runs/{run_id}")

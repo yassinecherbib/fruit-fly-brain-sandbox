@@ -120,13 +120,17 @@ Structural fields cannot be changed mid-run. The command queue is bounded, so a 
 
 ### `POST /api/offline-jobs`
 
-Queues a separate full-v783 neural-only job. Body:
+Queues a separate full-v783 neural-only job. Existing callers may omit
+`backend` and `duration_ms`; that remains the 5 ms local Brian2 job:
 
 ```json
 {"duration_ms":5,"seed":7}
 ```
 
-`duration_ms` must be exactly `5`, `10`, `25`, or `50`; `seed` is non-negative. Returns `202`:
+For the offline Kaggle backend, use `{"backend":"kaggle_genn","duration_s":10,"seed":7}`.
+Its duration is exactly `10`, `60`, or `300` seconds; it is never a live
+controller. `duration_ms` is local-Brian2-only and must be exactly `5`, `10`,
+`25`, or `50`. `seed` is non-negative. Returns `202`:
 
 ```json
 {"job_id":"offline-20260820T030000Z-a1b2c3d4","state":"initializing"}
@@ -142,7 +146,13 @@ Returns:
 {"job_id":"...","state":"running","details":{"state":"running","progress":0.05}}
 ```
 
-Terminal states are `completed` and `error`. A completed detail object includes `wall_seconds`, `result_dir`, `manifest`, `selected_spike_count`, and the explicit mode label `offline complete-v783 neural experiment; not embodied`. Unknown IDs return `404`.
+Terminal states are `completed` and `error`. A completed detail object includes `wall_seconds`, `result_dir`, `manifest`, and the explicit mode label. Kaggle output is accepted only after job/nonce, graph, recurrence hash, Parquet schema/row count, and timestamp validation. Unknown IDs return `404`.
+
+### `GET /api/offline-jobs/{job_id}/frames?cursor=<row>&limit=<1..500>`
+
+Returns paged replay rows as `frames`, `next_cursor`, and `complete`. The API
+does not expose a live Kaggle stream; replay starts only after a locally
+validated result has been downloaded.
 
 ## Live telemetry WebSocket
 

@@ -5,6 +5,8 @@ __pycache__/
 .pytest_cache/
 .pytest-tmp/
 .kaggle-probe-submit/
+.kaggle-exact-submit/
+.venv-genn/
 
 # Local editor and operating-system files
 .vscode/

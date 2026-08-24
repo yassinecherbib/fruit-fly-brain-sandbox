@@ -52,6 +52,10 @@ def build_capability_report(root: str | Path) -> CapabilityReport:
     brian_available = importlib.util.find_spec("brian2") is not None
     mujoco_available = importlib.util.find_spec("mujoco") is not None
     flygym_available = importlib.util.find_spec("flygym") is not None
+    # This is an offline batch capability, not an accepted live neural
+    # backend. Authentication is checked without reading/copying credentials.
+    from .kaggle_backend import availability as kaggle_availability
+    kaggle = kaggle_availability()
     warnings = []
     if not compiler["cython_compile_verified"]:
         warnings.append("Brian2 Cython acceleration is unavailable; NumPy — slow is the fallback.")
@@ -73,6 +77,10 @@ def build_capability_report(root: str | Path) -> CapabilityReport:
                 "label": "Cython — compiled" if compiler["cython_compile_verified"] else "Cython — unavailable",
             },
             "cuda": {"available": False, "reason": "CPU-only laptop policy"},
+            "kaggle_genn": {
+                **kaggle,
+                "label": "Kaggle PyGeNN — offline batch + replay only",
+            },
         },
         compiler=compiler,
         mujoco={

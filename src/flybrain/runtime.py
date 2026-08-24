@@ -521,6 +521,51 @@ def offline_worker(
         output.put({"state": "error", "message": str(exc)})
 
 
+def kaggle_offline_worker(
+    root_value: str,
+    job_id: str,
+    duration_s: int,
+    seed: int,
+    nonce: str,
+    output: mp.Queue,
+) -> None:
+    """Run the remote batch path inside the existing spawned-worker boundary."""
+    from .kaggle_backend import KaggleBackendError, run_batch
+
+    root = Path(root_value)
+    try:
+        dataset = json.loads((root / "config" / "dataset_manifest.json").read_text())
+        result_dir = Path(dataset["data_root"]) / dataset["paths"]["runs"] / job_id
+        started = time.perf_counter()
+        result = run_batch(
+            root,
+            result_dir,
+            job_id=job_id,
+            nonce=nonce,
+            duration_s=duration_s,
+            progress=lambda message: _put_latest(output, message),
+        )
+        _put_latest(
+            output,
+            {
+                "state": "completed",
+                "progress": 1.0,
+                "execution_stage": "validated",
+                "wall_seconds": time.perf_counter() - started,
+                "result_dir": str(result.result_dir),
+                "manifest": result.manifest,
+                "replay_path": str(result.parquet_path),
+                "backend": "kaggle_genn",
+                "duration_s": duration_s,
+                "mode": "offline neural batch + replay; not embodied",
+            },
+        )
+    except KaggleBackendError as exc:
+        _put_latest(output, {"state": "error", "execution_stage": "kaggle", "message": str(exc)})
+    except Exception as exc:
+        _put_latest(output, {"state": "error", "execution_stage": "kaggle", "message": str(exc)})
+
+
 @dataclass
 class OfflineHandle:
     job_id: str
@@ -528,10 +573,12 @@ class OfflineHandle:
     output: mp.Queue
     state: str = "initializing"
     latest: Mapping[str, Any] | None = None
+    backend: str = "brian2_numpy"
 
 
 class OfflineJobManager:
     PRESETS_MS = {5, 10, 25, 50}
+    KAGGLE_DURATIONS_S = {10, 60, 300}
 
     def __init__(self, root: str | Path, live: RunManager) -> None:
         self.root = Path(root)
@@ -539,23 +586,66 @@ class OfflineJobManager:
         self.context = mp.get_context("spawn")
         self.jobs: dict[str, OfflineHandle] = {}
 
-    def create(self, duration_ms: int, seed: int) -> Mapping[str, Any]:
-        if int(duration_ms) not in self.PRESETS_MS:
-            raise ValueError("offline duration must be one of 5, 10, 25, or 50 ms")
+    def create(
+        self,
+        duration_ms: int | None,
+        seed: int,
+        *,
+        backend: str = "brian2_numpy",
+        duration_s: int | None = None,
+    ) -> Mapping[str, Any]:
+        if backend not in {"brian2_numpy", "kaggle_genn"}:
+            raise ValueError("offline backend must be brian2_numpy or kaggle_genn")
+        if backend == "brian2_numpy":
+            if duration_s is not None or int(duration_ms or 0) not in self.PRESETS_MS:
+                raise ValueError("Brian2 duration_ms must be one of 5, 10, 25, or 50")
+        elif duration_ms is not None or int(duration_s or 0) not in self.KAGGLE_DURATIONS_S:
+            raise ValueError("Kaggle duration_s must be one of 10, 60, or 300")
         if self.live.has_active_worker() or any(
             item.process.is_alive() for item in self.jobs.values()
         ):
             raise RuntimeError("a brain worker is already active")
         job_id = datetime.now(timezone.utc).strftime("offline-%Y%m%dT%H%M%SZ-") + uuid.uuid4().hex[:8]
         output = self.context.Queue(maxsize=4)
-        process = self.context.Process(
-            target=offline_worker,
-            args=(str(self.root), job_id, int(duration_ms), int(seed), output),
-            name=f"flybrain-offline-{job_id}",
-        )
-        self.jobs[job_id] = OfflineHandle(job_id, process, output)
+        if backend == "brian2_numpy":
+            process = self.context.Process(
+                target=offline_worker,
+                args=(str(self.root), job_id, int(duration_ms), int(seed), output),
+                name=f"flybrain-offline-{job_id}",
+            )
+        else:
+            nonce = uuid.uuid4().hex
+            process = self.context.Process(
+                target=kaggle_offline_worker,
+                args=(str(self.root), job_id, int(duration_s), int(seed), nonce, output),
+                name=f"flybrain-kaggle-{job_id}",
+            )
+        self.jobs[job_id] = OfflineHandle(job_id, process, output, backend=backend)
         process.start()
-        return {"job_id": job_id, "state": "initializing"}
+        return {"job_id": job_id, "state": "initializing", "backend": backend}
+
+    def frames(self, job_id: str, cursor: int, limit: int) -> Mapping[str, Any]:
+        if cursor < 0 or not 1 <= limit <= 500:
+            raise ValueError("cursor must be non-negative and limit must be 1 through 500")
+        handle = self.jobs[job_id]
+        self.poll(job_id)
+        details = handle.latest or {}
+        replay_path = details.get("replay_path")
+        if replay_path is None:
+            result_dir = details.get("result_dir")
+            if result_dir:
+                candidate = Path(str(result_dir)) / "selected-neuron-spikes.parquet"
+                if candidate.exists():
+                    replay_path = str(candidate)
+        if replay_path is None or not Path(str(replay_path)).exists():
+            return {"frames": [], "next_cursor": cursor, "complete": handle.state in {"completed", "error"}}
+        import pyarrow.parquet as pq
+
+        table = pq.read_table(str(replay_path)).slice(cursor, limit)
+        frames = table.to_pylist()
+        total = pq.ParquetFile(str(replay_path)).metadata.num_rows
+        next_cursor = cursor + len(frames)
+        return {"frames": frames, "next_cursor": next_cursor, "complete": next_cursor >= total and handle.state == "completed"}
 
     def has_active_worker(self) -> bool:
         for job_id, handle in self.jobs.items():

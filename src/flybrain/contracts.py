@@ -83,6 +83,8 @@ class ExperimentConfig:
         _bounded(self.control_window_ms, "control_window_ms", 1.0, 1_000.0)
         _bounded(self.display_fps, "display_fps", 1.0, 20.0)
         _bounded(self.background_rate_hz, "background_rate_hz", 0.0, 1_000.0)
+        # GeNN remains an offline Kaggle batch backend until the complete
+        # embodied qualification passes; live mode intentionally stays Brian2.
         if self.backend not in {"numpy", "cython"}:
             raise ValueError("backend must be numpy or cython")
         if self.recording_policy not in {"required", "summary", "off"}:
