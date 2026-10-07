@@ -112,6 +112,10 @@ def ensure_msvc_environment() -> dict[str, Any]:
     compiler = shutil.which("cl.exe")
     io_header = _has_io_header()
     verified = bool(compiler and io_header)
+    if verified and os.environ.get("LIB"):
+        # setuptools otherwise runs vcvarsall/vswhere again for every code
+        # object, despite our already loaded and checked SDK environment.
+        os.environ.setdefault("DISTUTILS_USE_SDK", "1")
     return {
         "cl_exe": compiler,
         "io_h": io_header,

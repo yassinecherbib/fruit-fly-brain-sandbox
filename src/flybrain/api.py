@@ -191,6 +191,11 @@ def get_run(run_id: str) -> Any:
         raise HTTPException(status_code=404, detail="run not found") from exc
 
 
+@app.get("/api/runs")
+def list_runs() -> Any:
+    return {"runs": [runs.poll(run_id) for run_id in reversed(list(runs.runs))]}
+
+
 @app.post("/api/offline-jobs", status_code=202)
 def create_offline_job(request: OfflineRequest) -> Any:
     try:

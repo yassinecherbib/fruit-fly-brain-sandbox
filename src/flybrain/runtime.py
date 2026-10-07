@@ -9,7 +9,7 @@ import sys
 import time
 import traceback
 import uuid
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Mapping
@@ -136,7 +136,11 @@ def simulation_worker(
     wall_started = time.perf_counter()
     peak_memory_gb = 0.0
     events: list[dict[str, Any]] = []
+    def progress(stage: str, **values: Any) -> None:
+        _put_latest(output, {"type": "status", "run_id": run_id,
+                            "state": state, "stage": stage, **values})
     try:
+        progress("Loading neural circuit")
         config = experiment_from_dict(config_data)
         dataset = json.loads((root / "config" / "dataset_manifest.json").read_text())
         registry = EvidenceRegistry.load(root / "config" / "populations.json")
@@ -165,6 +169,7 @@ def simulation_worker(
             background_excluded_ids=output_ids if config.background_policy == "exclude_outputs" else (),
             **full_options,
         )
+        progress("Preparing FlyGym body and cameras")
         body = FlyGymVNCProxy(seed=config.seed)
         motor_backend = GaitProxyMotorBackend(body, decoder, connected=config.brain_output_connected, silenced_ids=config.lesions)
         body_state = body.telemetry()
@@ -205,16 +210,8 @@ def simulation_worker(
             enabled=config.recording_policy != "off",
             capabilities=jsonable(build_capability_report(root)),
         )
-        state = "running"
-        _put_latest(
-            output,
-            {
-                "type": "status",
-                "run_id": run_id,
-                "state": state,
-                "run_dir": str(run_dir),
-            },
-        )
+        progress("First neural and physics window" + (" · compiling Cython" if config.backend == "cython" else ""),
+                 run_dir=str(run_dir), frames_captured=0, spikes_captured=0)
         window_s = config.control_window_ms / 1000.0
         requested_windows = config.duration_s / window_s
         nearest_windows = round(requested_windows)
@@ -227,6 +224,7 @@ def simulation_worker(
         last_display_wall = 0.0
         display_count = 0
         stop_requested = False
+        last_recording_flush_wall = time.perf_counter()
         while completed_windows < total_windows and not stop_requested:
             while True:
                 try:
@@ -236,11 +234,14 @@ def simulation_worker(
                 kind = command.get("type")
                 if kind == "pause":
                     state = "paused"
+                    progress("Paused")
                 elif kind == "resume":
                     state = "running"
+                    progress("Simulating")
                 elif kind == "stop":
                     stop_requested = True
                     state = "stopping"
+                    progress("Saving recording")
                 elif kind == "environment":
                     event = environment.patch(command.get("values", {}))
                     recorder.record_event(event)
@@ -253,16 +254,23 @@ def simulation_worker(
 
             loop_started = time.perf_counter()
             threat_x, threat_y = environment.threat_position(body_state)
+            if completed_windows == 0:
+                progress("Rendering first measured compound-eye frame")
             camera_pixels = body.capture_compound_eye(
                 threat_x, threat_y, environment.settings.threat_size_deg
             )
             sensory = eye.observe_camera(environment, body_state, camera_pixels)
             drives = encoder.encode(sensory)
+            if completed_windows == 0:
+                progress("First neural window" + (" · compiling Cython" if config.backend == "cython" else " · NumPy"))
             brain_step = brain.step(simulated_s, drives, window_s=window_s)
+            if completed_windows == 0:
+                progress("Advancing first physics window")
             motor_backend.connected = config.brain_output_connected
             body_state = motor_backend.step(population_output(brain_step, registry.population_ids), window_s)
             motor = motor_backend.last_command
             environment.advance(window_s)
+            state = "running"
             completed_windows += 1
             simulated_s = environment.elapsed_s
             memory_gb = _combined_memory_gb()
@@ -302,10 +310,17 @@ def simulation_worker(
                 events=tuple(events[-4:]),
             )
             recorder.record(frame)
+            # A slow scientific run must persist data in wall time too. Waiting
+            # five simulated seconds can otherwise hide recordings for minutes.
+            if completed_windows == 1 or now - last_recording_flush_wall >= 2.0:
+                recorder.flush(simulated_s)
+                last_recording_flush_wall = now
             if should_display:
                 _put_latest(
                     output,
-                    {"type": "telemetry", "data": jsonable(frame)},
+                    {"type": "telemetry", "data": jsonable(frame),
+                     "progress": {"stage": "Simulating", "frames_captured": recorder.frames_written,
+                                  "spikes_captured": recorder.spikes_written, "run_dir": str(run_dir)}},
                 )
             remaining = window_s - (time.perf_counter() - loop_started)
             if remaining > 0:
@@ -378,6 +393,10 @@ class RunHandle:
     state: str = "initializing"
     latest: Mapping[str, Any] | None = None
     final: Mapping[str, Any] | None = None
+    progress: dict[str, Any] = field(default_factory=lambda: {"stage": "Starting worker", "frames_captured": 0, "spikes_captured": 0})
+    wall_started: float = field(default_factory=time.perf_counter)
+    wall_finished: float | None = None
+    config: Mapping[str, Any] | None = None
 
 
 class RunManager:
@@ -417,7 +436,7 @@ class RunManager:
             args=(str(self.root), run_id, asdict(config), output, commands),
             name=f"flybrain-live-{run_id}",
         )
-        handle = RunHandle(run_id, process, output, commands)
+        handle = RunHandle(run_id, process, output, commands, config=asdict(config))
         self.runs[run_id] = handle
         process.start()
         return {"run_id": run_id, "state": handle.state}
@@ -438,10 +457,13 @@ class RunManager:
             if kind == "telemetry":
                 handle.latest = message["data"]
                 handle.state = str(message["data"].get("state", handle.state))
+                handle.progress.update(message.get("progress", {}))
             elif kind in {"status", "final", "error"}:
                 handle.state = str(message.get("state", handle.state))
+                handle.progress.update({key: value for key, value in message.items() if key not in {"type", "state", "run_id"}})
                 if kind in {"final", "error"}:
                     handle.final = message
+                    handle.wall_finished = time.perf_counter()
         if not handle.process.is_alive() and handle.state in {
             "initializing",
             "running",
@@ -453,11 +475,15 @@ class RunManager:
                 "state": "error",
                 "message": f"simulation worker exited with code {handle.process.exitcode}",
             }
+            handle.wall_finished = time.perf_counter()
         return {
             "run_id": run_id,
             "state": handle.state,
             "latest": handle.latest,
             "final": handle.final,
+            "progress": handle.progress,
+            "wall_elapsed_s": (handle.wall_finished or time.perf_counter()) - handle.wall_started,
+            "config": handle.config,
         }
 
     def has_active_worker(self) -> bool:

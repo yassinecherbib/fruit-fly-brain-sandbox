@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>FAFB Walking Lab</title>
     <meta name="description" content="Local FAFB v783 reduced-circuit walking sandbox" />
-    <link rel="stylesheet" href="/static/styles.css" />
+    <link rel="stylesheet" href="/static/styles.css?v=20261008-5" />
   </head>
   <body>
     <header class="topbar">
@@ -42,7 +42,14 @@
           <div class="view-toolbar" aria-label="Camera controls"><button id="viewOblique" type="button" disabled>Oblique</button><button id="viewTop" type="button" disabled>Top</button><button id="viewOverview" type="button" disabled>Overview</button></div>
         </div>
         <div class="view-status"><span id="viewStatus" role="status">Loading 3D fly…</span><span>Drag to orbit · scroll to zoom · grid 2 mm</span></div>
-        <div class="research-recording"><span id="researchStatus" role="status">Checking full-brain GPU recording…</span><button id="researchPlay" type="button" disabled>View GPU recording</button><a href="https://www.kaggle.com/code/yassinepg1/fafb-v783-embodied-gpu" target="_blank" rel="noopener">Kaggle run ↗</a></div>
+        <div class="research-recording"><span id="researchStatus" role="status">Checking full-brain GPU recording…</span><button id="researchPlay" class="primary" type="button" disabled>Play full-brain recording</button><a href="https://www.kaggle.com/code/yassinepg1/fafb-v783-embodied-gpu" target="_blank" rel="noopener">Kaggle run ↗</a></div>
+        <div class="replay-controls" id="replayControls" hidden>
+          <button id="replayToggle" type="button" aria-pressed="false" disabled>Play replay</button>
+          <label for="replaySpeed">Speed<select id="replaySpeed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
+          <label class="replay-seek" for="replaySeek">Simulated time<input id="replaySeek" type="range" min="0" max="1" step="0.05" value="0" /><output id="replayTime">00:00.00</output></label>
+          <span class="evidence-tag warning">recorded · not live</span>
+        </div>
+        <div class="run-progress"><b id="runProgress" role="status">Ready to start a local experiment or play the GPU recording.</b><span id="wallProgress">Elapsed: —</span><span id="frameProgress">Frames: 0</span><span id="spikeProgress">Spikes captured: 0</span></div>
         <div class="command-bar">
           <div class="command-readout">
             <span>Forward</span><div class="bar"><i id="forwardBar"></i></div><b id="forwardValue">0.00</b>
@@ -56,12 +63,12 @@
 
       <aside class="panel controls-panel" aria-labelledby="controlsTitle">
         <div class="panel-head">
-          <div><p class="kicker">Experiment</p><h2 id="controlsTitle">Run controls</h2></div>
+          <div><p class="kicker">Experiment</p><h2 id="controlsTitle">Local experiment</h2></div>
           <button class="icon-btn" id="resetButton" type="button" title="Reset form" aria-label="Reset form" disabled>↺</button>
         </div>
         <div id="availability" class="notice">Checking laptop capabilities…</div>
         <div class="button-row">
-          <button class="primary" id="startButton" type="button" disabled>Start run</button>
+          <button class="primary" id="startButton" type="button" disabled>Start local experiment</button>
           <button id="pauseButton" disabled>Pause</button>
           <button id="stopButton" disabled>Stop</button>
         </div>
@@ -70,7 +77,7 @@
           <label>Duration <span><output id="durationOut">60</output> s</span><input id="duration" type="range" min="5" max="300" value="60" /></label>
           <label>Seed <input id="seed" type="number" min="0" value="7" /></label>
           <label>Circuit <select id="circuit"><option>Awaiting benchmark</option></select></label>
-          <label>Backend <select id="backend"><option value="cython">Cython — compiled</option><option value="numpy">NumPy — fallback</option></select></label>
+          <label>Backend <select id="backend"><option value="cython">Cython — compiled</option><option value="numpy">NumPy — no compilation</option></select></label>
         </div>
         <div class="divider"><span>Live environment</span></div>
         <div class="form-grid two">
@@ -156,16 +163,10 @@
           <div><b id="offlineStage">Idle</b><span id="offlineStatus">Only one brain may load at a time.</span></div>
           <div class="progress" id="offlineProgressTrack" role="progressbar" aria-label="Batch experiment progress"><i id="offlineProgress"></i></div>
         </div>
-        <div class="replay-controls" id="replayControls" hidden>
-          <button id="replayToggle" type="button" aria-pressed="false" disabled>Play replay</button>
-          <label for="replaySpeed">Speed<select id="replaySpeed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
-          <label class="replay-seek" for="replaySeek">Simulated time<input id="replaySeek" type="range" min="0" max="1" step="0.05" value="0" /><output id="replayTime">00:00.00</output></label>
-          <span class="evidence-tag warning">recorded · not live</span>
-        </div>
       </section>
     </main>
     <div id="toast" role="status" aria-live="polite"></div>
     <script src="/static/arena3d.js?v=20261008-1" defer></script>
-    <script src="/static/app.js?v=20261008-2" defer></script>
+    <script src="/static/app.js?v=20261008-6" defer></script>
   </body>
 </html>

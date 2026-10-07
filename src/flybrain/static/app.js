@@ -1,4 +1,5 @@
 const $ = (id) => document.getElementById(id);
+function setText(id, text) { if ($(id).textContent !== text) $(id).textContent = text; }
 const ACTIVE_JOB_STATES = new Set(["queued", "submitting", "starting", "running", "downloading", "validating"]);
 const state = {
   runId: null,
@@ -50,7 +51,7 @@ function setRunState(value) {
   $("startButton").disabled = active || !policy?.available || !$("circuit").value;
   for (const id of ["runtimePolicy", "circuit", "backend", "duration", "seed"]) $(id).disabled = active;
   $("pauseButton").disabled = !active || value === "initializing" || value === "stopping";
-  $("stopButton").disabled = !active;
+  $("stopButton").disabled = !active || value === "stopping";
   $("researchPlay").disabled = active || !state.researchReady;
   $("pauseButton").textContent = value === "paused" ? "Resume" : "Pause";
   $("recordingValue").textContent = value === "running" ? "RECORDING" : value.toUpperCase();
@@ -59,7 +60,11 @@ function setRunState(value) {
 
 async function loadCapabilities() {
   try {
-    const [caps, layout] = await Promise.all([request("/api/capabilities"), request("/api/neuropil-layout")]);
+    const [caps, layout] = await Promise.all([request("/api/capabilities"), request("/api/neuropil-layout").then((layout) => {
+      state.neuropilLayout = layout.regions || [];
+      renderRegions(state.latest?.brain?.region_proxy_activity || {});
+      return layout;
+    })]);
     state.capabilities = caps;
     state.spikeClasses.clear();
     for (const [key, kind] of [["visual_threat", "lc4"], ["descending_steering", "dna"], ["descending_forward", "dnp"]]) {
@@ -69,7 +74,7 @@ async function loadCapabilities() {
     configureRunPolicy();
     const cythonAvailable = caps.neural_backends.cython.available;
     $("backend").querySelector('[value="cython"]').disabled = !cythonAvailable;
-    $("backend").value = cythonAvailable ? "cython" : "numpy";
+    $("backend").value = "numpy";
     const kaggle = $("offlineBackend").querySelector('[value="kaggle_genn"]');
     const persistent = $("offlineBackend").querySelector('[value="persistent_genn"]');
     const kaggleCapability = caps.neural_backends.kaggle_genn;
@@ -80,9 +85,11 @@ async function loadCapabilities() {
     persistent.title = persistentCapability?.reason || "Persistent qualification is unavailable";
     if ($("offlineBackend").selectedOptions[0]?.disabled) $("offlineBackend").value = "brian2_numpy";
     configureOfflineForm();
-    setRunState("idle");
-    renderRegions({});
+    if (!state.replay.jobId) setRunState("idle");
+    renderRegions(state.latest?.brain?.region_proxy_activity || {});
+    renderDescending(state.latest?.brain?.rates_hz || {});
     await recoverLatestJob();
+    await recoverActiveRun();
   } catch (error) {
     $("availability").textContent = error.message;
     toast(error.message, true);
@@ -100,7 +107,7 @@ function configureRunPolicy() {
   if (versions.includes(previous)) circuit.value = previous;
   if (!versions.length) circuit.add(new Option("No available circuit", ""));
   $("availability").className = "notice";
-  $("availability").textContent = science ? "Recorded closed loop in simulation time. Runs may be slow; gait remains a FlyGym proxy." : (policy?.reason || "Real-time qualification unavailable.");
+  $("availability").textContent = science ? "Local CPU experiment. NumPy starts without compilation; Cython can take minutes to compile. Simulation time advances after each completed neural and physics window. Gait remains a FlyGym proxy." : (policy?.reason || "Real-time qualification unavailable.");
   setRunState(state.runId ? $("stateChip").querySelector("b").textContent.toLowerCase() : "idle");
 }
 
@@ -141,7 +148,7 @@ async function startRun() {
     stopReplay();
     state.replay.requestVersion += 1;
     $("replayControls").hidden = true;
-    $("controlsTitle").textContent = "Run controls";
+    $("controlsTitle").textContent = "Local experiment";
     document.querySelector(".chart-panel .kicker").textContent = "Live circuit";
     document.querySelector(".chart-panel h2").textContent = "Live spikes";
     configureRunPolicy();
@@ -149,10 +156,61 @@ async function startRun() {
     state.runId = result.run_id;
     state.spikes = [];
     state.rasterSampled = false;
+    state.latest = null;
+    $("runClock").textContent = "00:00.00";
+    arena3d.frame = null;
+    arena3d.previousArrival = 0;
+    arena3d.lastArrival = 0;
+    arena3d.updateHz = 0;
+    $("viewStatus").textContent = "Waiting for the first measured pose";
+    $("gaitValue").textContent = "PENDING";
+    for (const id of ["forwardValue", "turnValue", "poseValue", "loomValue", "motionValue", "odorValue", "dnpValue", "dnaValue"]) $(id).textContent = "—";
+    $("forwardBar").style.width = "0%";
+    $("turnBar").style.width = "0%";
+    appendSpikes([], 0);
+    renderRegions({});
+    showRunProgress({state:result.state,progress:{stage:"Starting worker"},wall_elapsed_s:0});
     setRunState(result.state);
     connectSocket();
     addEvent(0, `Run ${result.run_id} created; scientific recording required.`);
   } catch (error) { toast(error.message, true); }
+}
+
+function showRunProgress(snapshot) {
+  const progress = snapshot.progress || {};
+  const final = snapshot.final?.performance;
+  const frames = final?.frames_recorded ?? progress.frames_captured ?? 0;
+  const spikes = final?.spikes_recorded ?? progress.spikes_captured ?? 0;
+  const stage = snapshot.state === "initializing" ? `${progress.stage || "Starting"} · first simulation frame pending` : snapshot.state === "paused" ? "Paused · recording retained" : snapshot.state === "running" ? "Simulating neural circuit and body" : `Run ${snapshot.state}`;
+  setText("runProgress", stage);
+  $("wallProgress").textContent = `Elapsed: ${Math.floor(snapshot.wall_elapsed_s || 0)} s`;
+  $("frameProgress").textContent = `Frames captured: ${Number(frames).toLocaleString()}`;
+  $("spikeProgress").textContent = `Spikes ${final ? "saved" : "captured"}: ${Number(spikes).toLocaleString()}`;
+}
+
+async function recoverActiveRun() {
+  const result = await request("/api/runs");
+  const active = (result.runs || []).find((run) => ["initializing","running","paused","stopping"].includes(run.state));
+  if (!active) return;
+  stopReplay();
+  state.replay.requestVersion += 1;
+  $("replayControls").hidden = true;
+  state.runId = active.run_id;
+  const config = active.config || {};
+  for (const [id, field] of [["duration","duration_s"],["seed","seed"],["circuit","circuit_version"],["backend","backend"],["runtimePolicy","runtime_policy"]]) {
+    if (config[field] !== undefined) $(id).value = config[field];
+  }
+  if (config.duration_s !== undefined) $("durationOut").value = config.duration_s;
+  const environment = active.latest?.environment || config.stimulus || {};
+  for (const [id, output, field] of [["odor","odorOut","odor_intensity"],["temperature","tempOut","temperature_c"],["threatSize","threatSizeOut","threat_size_deg"],["threatSpeed","threatSpeedOut","threat_speed_mm_s"],["odorX","odorXOut","odor_x_mm"]]) {
+    if (environment[field] !== undefined) { $(id).value = environment[field]; $(output).value = environment[field]; }
+  }
+  if (environment.threat_trajectory) $("trajectory").value = environment.threat_trajectory;
+  state.latest = null;
+  setRunState(active.state);
+  showRunProgress(active);
+  if (active.latest) renderTelemetry(active.latest);
+  connectSocket();
 }
 
 function connectSocket() {
@@ -163,6 +221,7 @@ function connectSocket() {
   socket.onmessage = ({data}) => {
     const snapshot = JSON.parse(data);
     setRunState(snapshot.state);
+    showRunProgress(snapshot);
     if (snapshot.latest && (snapshot.latest.run_id !== state.latest?.run_id || snapshot.latest.time_s !== state.latest?.time_s)) renderTelemetry(snapshot.latest);
     if (snapshot.final) {
       const message = snapshot.final.message || `Run ${snapshot.state}; data saved to ${snapshot.final.run_dir || "the run folder"}.`;
@@ -261,6 +320,10 @@ function renderReplayFrame(frame) {
   }
   $("replaySeek").value = frame.time_s;
   $("replayTime").value = formatTime(frame.time_s);
+  $("frameProgress").textContent = `Frame ${Number(frame.frame_index) + 1} / ${state.replay.totalFrames}`;
+  $("spikeProgress").textContent = `${Number(brain.cumulative_spike_count ?? brain.recorded_spike_count ?? 0).toLocaleString()} recorded spikes${brain.cumulative_spike_count === undefined ? " in this frame" : " through this frame"}`;
+  $("wallProgress").textContent = "Saved GPU experiment · recorded playback";
+  setText("runProgress", research ? "Full brain: neural activity recorded; DNp09 walking neurons silent, so the fly stands." : "Playing recorded simulation frames.");
 }
 
 function renderDescending(rates) {
@@ -298,7 +361,7 @@ function renderRegions(regions) {
   if (!Object.keys(regions).length) {
     const note = document.createElement("p");
     note.className = "fineprint";
-    note.textContent = "Regional activity is unavailable for this frame. The compact GPU graph retains all connections but omits regional annotations.";
+    note.textContent = "Waiting for recorded neural activity. Regional values appear when an annotated simulation frame arrives.";
     root.append(note);
     return;
   }
@@ -547,7 +610,7 @@ async function prepareReplay(jobId, details, apiBase = null) {
   $("replaySeek").max = String(Math.max(0.05, duration));
   $("replaySeek").value = "0";
   $("replayControls").hidden = false;
-  $("replayToggle").disabled = false;
+  $("replayToggle").disabled = true;
   await loadReplayPage({seekS: 0});
 }
 
@@ -555,7 +618,12 @@ async function loadReplayPage({cursor = 0, seekS = null} = {}) {
   const version = ++state.replay.requestVersion;
   const query = new URLSearchParams({cursor: String(cursor), limit: "20"});
   if (seekS !== null) query.set("seek_s", String(seekS));
-  const page = await request(`${state.replay.apiBase}?${query}`);
+  setText("runProgress", "Loading recorded simulation frames…");
+  $("replayToggle").disabled = true;
+  let page;
+  try { page = await request(`${state.replay.apiBase}?${query}`); }
+  catch (error) { stopReplay(); setText("runProgress", `Recording could not load: ${error.message}`); throw error; }
+  finally { if (version === state.replay.requestVersion) $("replayToggle").disabled = false; }
   if (version !== state.replay.requestVersion) return;
   state.replay.frames = page.frames || [];
   state.replay.cursor = page.cursor;
@@ -578,15 +646,20 @@ async function advanceReplay() {
   state.replay.pageIndex += 1;
   if (state.replay.pageIndex >= state.replay.frames.length) {
     if (state.replay.nextCursor >= state.replay.totalFrames) { stopReplay(); arena3d.sourceState = "completed"; return; }
-    await loadReplayPage({cursor: state.replay.nextCursor});
+    try { await loadReplayPage({cursor: state.replay.nextCursor}); }
+    catch (error) { toast(error.message, true); return; }
   } else {
     renderReplayFrame(state.replay.frames[state.replay.pageIndex]);
   }
+  if (!state.replay.playing) return;
   const speed = Number($("replaySpeed").value);
   state.replay.timer = setTimeout(advanceReplay, 50 / speed);
 }
 
 function toggleReplay() {
+  if (!state.replay.playing && state.replay.nextCursor >= state.replay.totalFrames && state.replay.pageIndex >= state.replay.frames.length) {
+    loadReplayPage({seekS:0}).then(toggleReplay).catch((error) => toast(error.message,true)); return;
+  }
   state.replay.playing = !state.replay.playing;
   arena3d.sourceState = state.replay.playing ? "replay" : "paused";
   $("replayToggle").textContent = state.replay.playing ? "Pause replay" : "Play replay";
@@ -598,6 +671,8 @@ function toggleReplay() {
 let seekTimer;
 function seekReplay() {
   stopReplay();
+  state.spikes = [];
+  state.rasterSampled = false;
   clearTimeout(seekTimer);
   const seconds = Number($("replaySeek").value);
   $("replayTime").value = formatTime(seconds);
@@ -644,6 +719,7 @@ async function loadResearchRecording() {
   } catch (e) { $("researchStatus").textContent = `GPU recording unavailable: ${e.message}`; }
 }
 $("researchPlay").addEventListener("click", async () => {
+  $("researchPlay").disabled = true;
   try {
     stopReplay();
     await prepareReplay("research",state.researchRecording,"/api/research-recording/frames");
@@ -651,6 +727,7 @@ $("researchPlay").addEventListener("click", async () => {
     $("offlineStatus").textContent = "Recorded on Kaggle GPU. Integrity checked; behavior remains unqualified. Raster displays a subset; all spikes are saved.";
     if(!state.replay.playing) toggleReplay();
   } catch(e) { toast(e.message,true); }
+  finally { $("researchPlay").disabled = !state.researchReady; }
 });
 loadResearchRecording();
 renderScheduledEvents();

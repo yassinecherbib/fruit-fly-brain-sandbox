@@ -92,6 +92,8 @@ Primary solid green is reserved for starting an eligible run or replay. Secondar
 
 The application is a single dashboard. Replay paging uses bounded cursor reads and direct seek rather than an unbounded spike table. Region tiles keep stable bilateral positions and expose numeric activity in text. Canvas views always have adjacent textual status.
 
+Playback controls belong beside the arena. A full-brain recording and a new local CPU experiment have separate named actions. Rendering FPS never substitutes for simulation progress: the arena reports initialization stage, elapsed wall time, completed frames, and captured or saved spike counts. Refreshing an active experiment recovers its controls and measured state. A silent walking pathway is stated explicitly beside its recorded neural activity.
+
 ### Forms and overlays
 
 Native selects are intentional: the operating-system popup is acceptable for this local scientific tool. Every field has a visible associated label. The product owns validation messages and uses a single stable live-region toast for transient acknowledgement; persistent failures remain in their panel.
