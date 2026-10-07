@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field, is_dataclass
 from typing import Any, Mapping, Tuple
+import numpy as np
 
 
 FAFB_SNAPSHOT = "783"
@@ -26,6 +27,10 @@ def jsonable(value: Any) -> Any:
 
     if is_dataclass(value):
         value = asdict(value)
+    if isinstance(value, np.ndarray):
+        return jsonable(value.tolist())
+    if isinstance(value, np.generic):
+        return jsonable(value.item())
     if isinstance(value, Mapping):
         return {str(key): jsonable(item) for key, item in value.items()}
     if isinstance(value, (tuple, list)):
@@ -57,7 +62,7 @@ class StimulusSettings:
         _bounded(self.threat_size_deg, "threat_size_deg", 0.1, 170.0)
         _bounded(self.threat_speed_mm_s, "threat_speed_mm_s", 0.0, 1_000.0)
         _bounded(self.temperature_c, "temperature_c", 5.0, 45.0)
-        if self.threat_trajectory not in {"crossing", "approach", "orbit"}:
+        if self.threat_trajectory not in {"crossing", "approach", "orbit", "pursuit"}:
             raise ValueError("unsupported threat_trajectory")
 
 
@@ -75,6 +80,9 @@ class ExperimentConfig:
     background_rate_hz: float = 2.0
     lesions: Tuple[int, ...] = field(default_factory=tuple)
     brain_output_connected: bool = True
+    runtime_policy: str = "interactive_realtime"
+    motor_timescale_s: float = 0.15
+    background_policy: str = "exclude_outputs"
 
     def __post_init__(self) -> None:
         if self.mode != "live-reduced":
@@ -91,6 +99,17 @@ class ExperimentConfig:
             raise ValueError("unsupported recording_policy")
         if int(self.seed) < 0:
             raise ValueError("seed must be non-negative")
+        if self.runtime_policy not in {"interactive_realtime", "scientific_unbounded"}:
+            raise ValueError("unsupported runtime_policy")
+        if self.runtime_policy == "scientific_unbounded" and self.recording_policy != "required":
+            raise ValueError("scientific_unbounded requires lossless recording")
+        if self.runtime_policy == "scientific_unbounded":
+            windows = self.duration_s * 1000.0 / self.control_window_ms
+            if abs(windows - round(windows)) > 1e-9:
+                raise ValueError("scientific_unbounded duration must contain whole control windows")
+        _bounded(self.motor_timescale_s, "motor_timescale_s", 0.001, 10.0)
+        if self.background_policy not in {"exclude_outputs", "legacy_uniform"}:
+            raise ValueError("unsupported background_policy")
 
 
 @dataclass(frozen=True)
@@ -105,6 +124,31 @@ class CapabilityReport:
     selected_circuit: str | None
     benchmark_status: str
     warnings: Tuple[str, ...] = field(default_factory=tuple)
+    runtime_policies: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class VisualField:
+    """Pixel-grid features; coordinates are normalized, not calibrated eye angles."""
+
+    side: str
+    row: int
+    column: int
+    azimuth: float
+    elevation: float
+    luminance: float = 0.0
+    change: float = 0.0
+    motion_x: float = 0.0
+    motion_y: float = 0.0
+    looming: float = 0.0
+
+    def __post_init__(self) -> None:
+        if self.side not in {"left", "right"} or self.row < 0 or self.column < 0:
+            raise ValueError("visual field requires side and non-negative grid indices")
+        for name in ("azimuth", "elevation", "motion_x", "motion_y"):
+            _bounded(getattr(self, name), name, -1, 1)
+        for name in ("luminance", "change", "looming"):
+            _bounded(getattr(self, name), name, 0, 1)
 
 
 @dataclass(frozen=True)
@@ -123,6 +167,8 @@ class SensoryFrame:
     temperature_warm_drive: float = 0.0
     temperature_cool_drive: float = 0.0
     touch: Tuple[float, ...] = field(default_factory=tuple)
+    visual_fields: Tuple[VisualField, ...] = field(default_factory=tuple)
+    visual_blank: bool = False
 
     def __post_init__(self) -> None:
         if _finite(self.time_s, "time_s") < 0:
@@ -186,6 +232,23 @@ class BrainStep:
 
 
 @dataclass(frozen=True)
+class NeuralOutput:
+    """Arbitrary biological populations, retaining the original spike evidence."""
+
+    brain_step: BrainStep
+    named_populations: Mapping[str, float] = field(default_factory=dict)
+    descending_activity: Mapping[str, float] = field(default_factory=dict)
+    motor_activity: Mapping[str, float] = field(default_factory=dict)
+    population_ids: Mapping[str, Tuple[int, ...]] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        for values in (self.named_populations, self.descending_activity, self.motor_activity):
+            for value in values.values():
+                if _finite(value, "population activity") < 0:
+                    raise ValueError("population activity must be non-negative")
+
+
+@dataclass(frozen=True)
 class MotorCommand:
     """High-level command consumed only by the VNC/leg-pattern proxy."""
 
@@ -215,6 +278,8 @@ class BodyTelemetry:
     heading_rad: float
     speed_mm_s: float
     controller: str = "FlyGym hybrid VNC/leg-pattern proxy"
+    # MuJoCo geometry transforms, ordered as the pinned browser view model.
+    geometry_poses: Tuple[Tuple[float, ...], ...] = field(default_factory=tuple)
 
 
 @dataclass(frozen=True)

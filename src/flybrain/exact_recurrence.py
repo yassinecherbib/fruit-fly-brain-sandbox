@@ -32,7 +32,7 @@ def coefficients(dt_ms: float = DT_MS) -> tuple[float, float, float]:
     return exp_m, exp_s, (exp_m - exp_s) / (TAU_M_MS / TAU_S_MS - 1.0)
 
 
-def manifest() -> Mapping[str, float | int]:
+def manifest() -> Mapping[str, float | int | str]:
     return {
         "dt_ms": DT_MS,
         "control_window_ms": CONTROL_WINDOW_MS,
@@ -48,6 +48,9 @@ def manifest() -> Mapping[str, float | int]:
         "synapse_weight_mv_per_count": SYNAPSE_WEIGHT_MV,
         "external_event_mv": EXTERNAL_EVENT_MV,
         "background_rate_hz": BACKGROUND_RATE_HZ,
+        "refractory_input_policy": "discard",
+        "boundary_state_phase": "post_integration_pre_synaptic_delivery",
+        "precision": "float64",
     }
 
 

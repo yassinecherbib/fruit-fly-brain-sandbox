@@ -1,0 +1,27 @@
+{
+  "schema_version": "1.0",
+  "measure": "synapse-weighted activity proxy",
+  "units": "weighted Hz",
+  "regions": [
+    {"id": "LO_L", "label": "LO", "side": "left", "x": 0, "y": 0},
+    {"id": "LO_R", "label": "LO", "side": "right", "x": 4, "y": 0},
+    {"id": "AL_L", "label": "AL", "side": "left", "x": 0, "y": 1},
+    {"id": "AL_R", "label": "AL", "side": "right", "x": 4, "y": 1},
+    {"id": "LH_L", "label": "LH", "side": "left", "x": 1, "y": 1},
+    {"id": "LH_R", "label": "LH", "side": "right", "x": 3, "y": 1},
+    {"id": "SMP_L", "label": "SMP", "side": "left", "x": 1, "y": 0},
+    {"id": "SMP_R", "label": "SMP", "side": "right", "x": 3, "y": 0},
+    {"id": "SLP_L", "label": "SLP", "side": "left", "x": 0, "y": 2},
+    {"id": "SLP_R", "label": "SLP", "side": "right", "x": 4, "y": 2},
+    {"id": "SIP_L", "label": "SIP", "side": "left", "x": 1, "y": 2},
+    {"id": "SIP_R", "label": "SIP", "side": "right", "x": 3, "y": 2},
+    {"id": "CRE_L", "label": "CRE", "side": "left", "x": 1, "y": 3},
+    {"id": "CRE_R", "label": "CRE", "side": "right", "x": 3, "y": 3},
+    {"id": "WED_L", "label": "WED", "side": "left", "x": 0, "y": 3},
+    {"id": "WED_R", "label": "WED", "side": "right", "x": 4, "y": 3},
+    {"id": "GNG", "label": "GNG", "side": "midline", "x": 2, "y": 4},
+    {"id": "VES", "label": "VES", "side": "midline", "x": 2, "y": 3},
+    {"id": "FB", "label": "FB", "side": "midline", "x": 2, "y": 1},
+    {"id": "EB", "label": "EB", "side": "midline", "x": 2, "y": 2}
+  ]
+}

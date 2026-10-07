@@ -1,24 +1,29 @@
 # FAFB Walking Lab
 
-FAFB Walking Lab is a local, CPU-only scientific sandbox that connects measured sensory features to a reduced FAFB v783 spiking circuit and then to a FlyGym/MuJoCo fly-body proxy. It is designed for reproducible experiments and honest performance reporting: the dashboard does not enable live mode unless a recorded five-minute run reaches at least 1× real time, stays below the memory budget, records descending spikes, and loses no rows.
-
-The repository also contains a separate offline path for short experiments using the complete v783 brain model. That path is neural-only and is never coupled to body movement.
+FAFB Walking Lab is a reproducible FAFB v783 walking instrument with two explicitly different products: a reduced local Brian2 research sandbox and a complete-brain GPU batch-and-replay pipeline. The complete path runs the real bilateral FlyGym camera, production encoder, double-precision PyGeNN recurrence, DNp09/DNa02 decoder, FlyGym/MuJoCo body, and lossless recorder in 50 ms control windows. Complete live control remains locked unless three independent five-minute embodied runs pass every scientific gate and timing reaches real time.
 
 ## What is implemented
 
-- Bilateral FlyGym compound-eye RGB capture, reduced to luminance, frame change, motion, and looming features.
+The [October embodied upgrade](docs/EMBODIED_UPGRADE.md) adds interchangeable brain/motor interfaces, bilateral spatial features, population outputs with a 150 ms filter, output-excluded background drive, recorded slower-than-real-time science, repeated causal controls and an optional distinct MaleCNS model. The full 138,639-neuron FAFB graph has completed a short native closed-loop recording. Long-run scientific/behavioral qualification and full MaleCNS/VNC validation remain outstanding. Historical qualification paths retain their original encoder/decoder.
+
+- Bilateral FlyGym compound-eye RGB capture, retaining a spatial grid with side, change, signed motion and localized expansion.
 - Deterministic bilateral odor-field samples and temperature drives.
 - Evidence-controlled FAFB v783 populations: LC4 (104), DM1/Or42b ORNs (68), VP2 (7), VP3 (9), DNp09 (2), and DNa02 (2).
 - Four nested reduced circuits: 500, 1,000, 2,000, and 5,000 neurons.
 - Persistent Brian2 LIF simulation with Cython and NumPy CPU backends.
 - DNp09 forward decoding and bilateral DNa02 steering into a FlyGym hybrid VNC/leg-pattern proxy.
 - MuJoCo body telemetry, live browser visualization, and lossless bounded Parquet recording.
-- Short offline jobs against the complete v783 model (5, 10, 25, or 50 ms presets).
+- Backward-compatible local Brian2 neural jobs (5, 10, 25, or 50 ms).
+- Durable 10/60/300-second Kaggle or persistent-GPU jobs with strict request identity, restart recovery, validation, stable replay cursors, and timed environment changes.
+- A compact 138,639-neuron/15,091,983-edge complete circuit format with 79 stable neuropil regions.
+- A real embodied production runner fixed at 0.1 ms neural and MuJoCo timesteps.
 - Dataset/source hashes, run manifests, causality checks, timing profiles, and physics/vision validation reports.
 
 ## Current status
 
-The live dashboard is intentionally unavailable in the checked-in benchmark state. The best recorded candidate is `fafb-v783-500` at `0.174×` real time under the historical complete-loop preflight, and the validated 0.1 ms physics configuration is slower. No candidate has passed the required five-minute qualification gate. The offline complete-brain panel remains available when the downloaded model data is present.
+Gate 0 and Gate 1 pass locally. Both pinned environments are reproducible, the real FlyGym/MuJoCo smoke runs, and the exact Brian2/PyGeNN suite passes twice with report hash `0e3da1b2e5b273206e6a3bedb1585873a1d1d8466933a6a6a19e2fff4b29f6bc`. Its 500-neuron/one-second case matches all 61,872 integer-timestep/FlyWire-ID spikes with maximum boundary-state error `1.261923898709938e-11 mV`.
+
+The complete compact graph has been generated outside Git at the configured data root (201,698,017 bytes; SHA-256 `cc57707c88bfdb7471d23f0ec6fce1ba32d58b38090931469fbbd072b7413947`). Remote exact-graph and embodied qualification reports have not yet been produced on a supported NVIDIA host, so complete GPU controls and real-time use remain locked. Recorded scientific CPU closed loops are available for reduced and complete FAFB circuits without a real-time claim.
 
 The complete model data currently contains 138,639 neuron rows and 15,091,983 weighted directed edges (54,492,922 anatomical contacts). The reduced circuits are not the complete brain; they are deterministic evidence-preserving candidates for live experiments.
 
@@ -31,7 +36,7 @@ time. See [Free-compute feasibility](FREE_COMPUTE_FEASIBILITY.md).
 
 ## Technology stack
 
-- Python 3.14.6 on Windows x86-64 (the verified environment)
+- Python 3.14.6 on Windows x86-64 for the application; Python 3.12/PyGeNN 5.4 for GeNN validation
 - Brian2 2.10.1, NumPy, Pandas, PyArrow
 - FlyGym 2.1.0 and MuJoCo 3.9.0
 - FastAPI + Uvicorn + WebSockets
@@ -46,6 +51,7 @@ The default data root is `D:\fruit-fly-data`. The bootstrap downloads the pinned
 ```powershell
 .\scripts\bootstrap.ps1
 .\scripts\setup-python.ps1
+.\scripts\setup_genn_venv.ps1
 .\.venv\Scripts\python.exe scripts\verify_setup.py
 .\.venv\Scripts\python.exe -m pytest
 .\scripts\start.ps1
@@ -66,6 +72,10 @@ If the data root is elsewhere, pass the same `-DataRoot` value to both PowerShel
 .\.venv\Scripts\python.exe scripts\run_smoke.py
 .\.venv\Scripts\python.exe scripts\verify_neural_causality.py
 .\.venv\Scripts\python.exe scripts\run_brian2_cython_smoke.py
+.\.venv-genn\Scripts\python.exe scripts\run_genn_equivalence.py
+
+# Build the complete compact circuit outside Git
+.\.venv\Scripts\python.exe scripts\build_complete_circuit.py --output D:\fruit-fly-data\flywire\FAFB_v783\model-ready\circuit_complete_v783.npz
 
 # Candidate performance preflight
 .\.venv\Scripts\python.exe scripts\benchmark_circuits.py --duration 1
@@ -98,6 +108,7 @@ If the data root is elsewhere, pass the same `-DataRoot` value to both PowerShel
 4. The neuropil display is a synapse-weighted activity proxy, not calcium activity; the body is a VNC/leg-pattern proxy, not a VNC neural simulation.
 5. The recorder uses a bounded one-batch queue and blocks under backpressure. It fails the run instead of dropping scientific rows.
 6. The production physics timestep is FlyGym's validated 0.1 ms reference. Larger timesteps require an explicit experimental flag and are not eligible for live qualification.
+7. Kaggle/persistent controls are enabled only by checked-in qualification reports whose recurrence and complete-model identities match the running code.
 
 ## License and provenance
 

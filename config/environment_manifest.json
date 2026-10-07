@@ -1,0 +1,71 @@
+{
+  "environments": {
+    "base": {
+      "dataset_manifest_sha256": "05442c8430e2c89bcedb5f84c7f96159225ea19447320c069d1fd69d86ecf90a",
+      "environment": "base",
+      "packages": {
+        "brian2": "2.10.1",
+        "fastapi": "0.141.1",
+        "flygym": "2.1.0",
+        "mujoco": "3.9.0",
+        "numpy": "2.5.2",
+        "pandas": "2.3.3",
+        "psutil": "7.2.2",
+        "pyarrow": "22.0.0",
+        "pygenn": null,
+        "uvicorn": "0.52.4",
+        "websockets": "16.1.1"
+      },
+      "platform": "Windows-11-10.0.26200-SP0",
+      "python": "3.14.6",
+      "python_base_prefix": "C:\\Users\\DELL\\Desktop\\fruit fly brain\\.venv\\Scripts",
+      "python_executable": "C:\\Users\\DELL\\Desktop\\fruit fly brain\\.venv\\Scripts\\python.exe",
+      "python_header_sha256": "efc2bc60c85031e8803fa5f5cf126f22958b275027a3de6ce17230e1d69fd228",
+      "python_implementation": "CPython",
+      "sources": {
+        "brain_model_commit": "91bdd1e7dcf193f3e7ca5a8933497fcef63b7960",
+        "flygym_commit": "38c8ec61034cd59bc5ba0de20688d4a3c0000d60"
+      },
+      "toolchain": {
+        "compiler": "MSC v.1944 64 bit (AMD64)",
+        "nvcc": null,
+        "nvidia_smi": null
+      },
+      "verified_at_utc": "2026-08-24T08:06:43.842480+00:00"
+    },
+    "genn": {
+      "dataset_manifest_sha256": "05442c8430e2c89bcedb5f84c7f96159225ea19447320c069d1fd69d86ecf90a",
+      "environment": "genn",
+      "packages": {
+        "brian2": "2.10.1",
+        "fastapi": null,
+        "flygym": null,
+        "mujoco": null,
+        "numpy": "2.5.2",
+        "pandas": "2.3.3",
+        "psutil": "7.2.2",
+        "pyarrow": "22.0.0",
+        "pygenn": "5.4.0",
+        "uvicorn": null,
+        "websockets": null
+      },
+      "platform": "Windows-11-10.0.26200-SP0",
+      "python": "3.12.13",
+      "python_base_prefix": "C:\\Users\\DELL\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\python",
+      "python_executable": "C:\\Users\\DELL\\Desktop\\fruit fly brain\\.venv-genn\\Scripts\\python.exe",
+      "python_header_sha256": "729ef157f6026e6e1b3104593f87dddc597c3b83b60c7c2965878c62a56c6f7d",
+      "python_implementation": "CPython",
+      "sources": {
+        "brain_model_commit": "91bdd1e7dcf193f3e7ca5a8933497fcef63b7960",
+        "flygym_commit": "38c8ec61034cd59bc5ba0de20688d4a3c0000d60"
+      },
+      "toolchain": {
+        "compiler": "MSC v.1944 64 bit (AMD64)",
+        "nvcc": null,
+        "nvidia_smi": null
+      },
+      "verified_at_utc": "2026-08-24T07:54:11.356177+00:00"
+    }
+  },
+  "schema_version": "1.0"
+}

@@ -6,13 +6,18 @@ from typing import Any, Mapping
 
 import numpy as np
 
-from .contracts import BodyTelemetry, SensoryFrame, StimulusSettings
+from .contracts import BodyTelemetry, SensoryFrame, StimulusSettings, VisualField
 
 
 @dataclass
 class EnvironmentState:
     settings: StimulusSettings
     elapsed_s: float = 0.0
+    _threat_xy: tuple[float, float] | None = None
+    _threat_time: float = 0.0
+    _threat_heading: float = 0.0
+    threat_caught: bool = False
+    _contact_reported: bool = False
 
     LIVE_FIELDS = {
         "odor_type",
@@ -39,6 +44,10 @@ class EnvironmentState:
             )
         before = self.as_dict()
         self.settings = replace(self.settings, **dict(values))
+        if "threat_trajectory" in values:
+            self._threat_xy = None
+            self.threat_caught = False
+            self._contact_reported = False
         return {
             "type": "environment_change",
             "time_s": self.elapsed_s,
@@ -48,12 +57,36 @@ class EnvironmentState:
 
     def threat_position(self, body: BodyTelemetry) -> tuple[float, float]:
         speed = self.settings.threat_speed_mm_s
-        if self.settings.threat_trajectory == "approach":
-            distance = 30.0 - (self.elapsed_s * speed) % 27.0
-            return (
-                body.x_mm + distance * cos(body.heading_rad),
-                body.y_mm + distance * sin(body.heading_rad),
-            )
+        if self.settings.threat_trajectory in {"approach", "pursuit"}:
+            if self._threat_xy is None:
+                self._threat_heading = body.heading_rad
+                self._threat_xy = (body.x_mm + 30*cos(body.heading_rad), body.y_mm + 30*sin(body.heading_rad))
+                self._threat_time = self.elapsed_s
+            dt = max(0.0, self.elapsed_s - self._threat_time)
+            self._threat_time = self.elapsed_s
+            x, y = self._threat_xy
+            if not self.threat_caught:
+                old_x, old_y = x, y
+                if self.settings.threat_trajectory == "pursuit":
+                    dx, dy = body.x_mm-x, body.y_mm-y
+                    distance = hypot(dx, dy)
+                    step = min(distance, dt*speed)
+                    if distance > 0:
+                        x += dx/distance*step
+                        y += dy/distance*step
+                else:
+                    x -= dt*speed*cos(self._threat_heading)
+                    y -= dt*speed*sin(self._threat_heading)
+                radius = min(3.0, max(.25, .25+self.settings.threat_size_deg/30)) + .6
+                sx, sy = x-old_x, y-old_y
+                length_sq = sx*sx + sy*sy
+                fraction = min(1.0, max(0.0, ((body.x_mm-old_x)*sx+(body.y_mm-old_y)*sy)/length_sq)) if length_sq else 0.0
+                closest_x, closest_y = old_x+fraction*sx, old_y+fraction*sy
+                self.threat_caught = hypot(closest_x-body.x_mm, closest_y-body.y_mm) <= radius
+                if self.threat_caught:
+                    x, y = closest_x, closest_y
+                self._threat_xy = (x, y)
+            return self._threat_xy
         if self.settings.threat_trajectory == "orbit":
             angle = self.elapsed_s * speed / 10.0
             return body.x_mm + 12.0 * cos(angle), body.y_mm + 12.0 * sin(angle)
@@ -67,6 +100,13 @@ class EnvironmentState:
         spatial = exp(-0.5 * (distance / max(radius, 0.1)) ** 2)
         temporal = exp(-self.settings.odor_decay * self.elapsed_s)
         return float(np.clip(self.settings.odor_intensity * spatial * temporal, 0, 1))
+
+    def take_events(self) -> tuple[dict[str, Any], ...]:
+        if self.threat_caught and not self._contact_reported:
+            self._contact_reported = True
+            return ({"type": "threat_contact", "time_s": self.elapsed_s,
+                     "measure": "visual stimulus overlaps fly in the arena; no predator force model"},)
+        return ()
 
     def bilateral_odor(self, body: BodyTelemetry) -> tuple[float, float]:
         lateral_x = -sin(body.heading_rad) * 0.25
@@ -91,14 +131,16 @@ class EnvironmentState:
         }
         if body is not None:
             threat_x, threat_y = self.threat_position(body)
-            values.update({"threat_x_mm": threat_x, "threat_y_mm": threat_y})
+            values.update({"threat_x_mm": threat_x, "threat_y_mm": threat_y, "threat_caught": self.threat_caught})
         return values
 
 
 class CompoundEyeSensor:
     """Small CPU compound-eye image and pixel-only looming extractor."""
 
-    def __init__(self, rows: int = 24, columns: int = 32) -> None:
+    def __init__(self, rows: int = 24, columns: int = 32, *, baseline_first_camera: bool = False) -> None:
+        self._baseline_first_camera = bool(baseline_first_camera)
+        self._camera_seen = False
         self.rows = int(rows)
         self.columns = int(columns)
         self._previous = np.zeros((self.rows, self.columns), dtype=np.float32)
@@ -112,6 +154,42 @@ class CompoundEyeSensor:
         self._camera_yy, self._camera_xx = np.mgrid[
             : self.rows, : self.columns * 2
         ]
+        self._spatial_previous = None
+        self._spatial_centroids = {}
+
+    def _fields(self, images: np.ndarray, *, blank: bool = False, dark_target: bool = True) -> tuple[VisualField, ...]:
+        """Preserve a 3x4 grid per eye without guessing neuron retinotopy."""
+        fields = []
+        previous = self._spatial_previous
+        for eye_index, side in enumerate(("left", "right")):
+            image = images[eye_index]
+            target = 1 - image if dark_target else image
+            total = float(target.sum())
+            yy, xx = np.mgrid[:image.shape[0], :image.shape[1]]
+            center = (float((xx * target).sum() / total), float((yy * target).sum() / total)) if total else None
+            old_center = self._spatial_centroids.get(side)
+            motion_x = motion_y = 0.0
+            if center is not None and old_center is not None and not blank:
+                motion_x = float(np.clip((center[0] - old_center[0]) / image.shape[1], -1, 1))
+                motion_y = float(np.clip((center[1] - old_center[1]) / image.shape[0], -1, 1))
+            self._spatial_centroids[side] = None if blank else center
+            for row, ys in enumerate(np.array_split(np.arange(image.shape[0]), 3)):
+                for column, xs in enumerate(np.array_split(np.arange(image.shape[1]), 4)):
+                    tile = image[np.ix_(ys, xs)]
+                    old = previous[eye_index][np.ix_(ys, xs)] if previous is not None else tile
+                    area = float(np.mean(tile < .18 if dark_target else tile > .5))
+                    old_area = float(np.mean(old < .18 if dark_target else old > .5))
+                    fields.append(VisualField(
+                        side=side, row=row, column=column,
+                        azimuth=-1 + 2 * (column + .5) / 4,
+                        elevation=1 - 2 * (row + .5) / 3,
+                        luminance=0 if blank else float(np.clip(tile.mean(), 0, 1)),
+                        change=0 if blank else float(np.clip(np.abs(tile-old).mean() * 8, 0, 1)),
+                        motion_x=motion_x, motion_y=motion_y,
+                        looming=0 if blank else float(np.clip(max(0, area-old_area) * 16, 0, 1)),
+                    ))
+        self._spatial_previous = None if blank else images.copy()
+        return tuple(fields)
 
     def render(
         self,
@@ -193,6 +271,8 @@ class CompoundEyeSensor:
         temperature = environment.settings.temperature_c
         return SensoryFrame(
             time_s=environment.elapsed_s,
+            visual_fields=self._fields(np.stack((pixels[:, :self.columns//2], pixels[:, self.columns//2:])), blank=blank, dark_target=False),
+            visual_blank=blank,
             visual_luminance=luminance,
             threat_luminance=change,
             visual_motion=motion,
@@ -243,6 +323,11 @@ class CompoundEyeSensor:
             ]
             gray = sampled.mean(axis=-1, dtype=np.float32) / np.float32(255.0)
             reduced = np.concatenate((gray[0], gray[1]), axis=1)
+        if self._baseline_first_camera and not self._camera_seen:
+            self._previous_camera = reduced.copy()
+            self._previous_dark_area = float(np.count_nonzero(reduced < .18) / reduced.size)
+        self._camera_seen = not blank
+        fields = self._fields(np.stack((reduced[:, :self.columns], reduced[:, self.columns:])), blank=blank)
         difference = np.abs(reduced - self._previous_camera)
         luminance = float(np.clip(reduced.mean(), 0, 1))
         change = float(np.clip(difference.mean() * 8.0, 0, 1))
@@ -271,6 +356,8 @@ class CompoundEyeSensor:
         temperature = environment.settings.temperature_c
         return SensoryFrame(
             time_s=environment.elapsed_s,
+            visual_fields=fields,
+            visual_blank=blank,
             visual_luminance=luminance,
             threat_luminance=change,
             visual_motion=float(np.clip(motion * 10.0, 0, 1)),

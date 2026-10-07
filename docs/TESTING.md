@@ -19,6 +19,10 @@ The tests cover:
 - local API capability gating;
 - Parquet contents, manifest completeness, bounded backpressure, and writer-failure handling;
 - generated Kaggle probe/notebook consistency.
+- durable request/state manifests, restart-safe identities, stable replay cursors, large FlyWire IDs, and timed stimulus schedules;
+- stale nonce, malformed JSON/Parquet, timestamp/range, artifact-hash, spike-counter, oversized-download, unsafe-archive, and credential-redaction failures;
+- injected recorder backpressure/disk failure and a 200-window embodied losslessness contract;
+- persistent capability locking against matching recurrence and embodied qualification reports.
 
 Tests use a test-only `KinematicTestBody` where appropriate. Passing them does not prove that the native FlyGym renderer, MuJoCo contacts, or a five-minute run are fast enough.
 
@@ -30,9 +34,25 @@ Tests use a test-only `KinematicTestBody` where appropriate. Passing them does n
 .\.venv\Scripts\python.exe scripts\run_brian2_cython_smoke.py
 .\.venv\Scripts\python.exe scripts\run_brain_smoke.py
 .\.venv\Scripts\python.exe scripts\verify_neural_causality.py
+.\scripts\setup_genn_venv.ps1 -NoRepair
+.\.venv-genn\Scripts\python.exe scripts\run_genn_equivalence.py
 ```
 
 `run_brain_smoke.py` is a short complete-model check and requires the downloaded upstream model inputs. It is intentionally not an embodied run.
+
+`run_genn_equivalence.py` compiles eight independent Brian2/PyGeNN cases. The required 500-neuron/one-second case compares exact sorted `(integer timestep, FlyWire ID)` pairs and state after every 50 ms window. A passing report must repeat with the same `report_hash`; any code/recurrence/circuit/input/environment identity change changes that hash.
+
+## Complete embodied qualification
+
+Build the complete artifact outside Git, deploy `deploy/persistent-runner`, and submit three independent 300-second seeds plus a matching repeat for each seed. Then classify the six reports:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\classify_embodied_qualification.py `
+  --run seed1\exact-recurrence-report.json --run seed2\exact-recurrence-report.json --run seed3\exact-recurrence-report.json `
+  --repeat seed1-repeat\exact-recurrence-report.json --repeat seed2-repeat\exact-recurrence-report.json --repeat seed3-repeat\exact-recurrence-report.json
+```
+
+The classifier rejects missing/duplicate rows, identity failures, non-reproducible outputs, camera/physics/gait/causality/neutrality failures, host RAM ≥10 GiB, or GPU RAM ≥14 GiB. Passing timing at ≥1× overall and p95 ≤50 ms yields `qualified_embodied_realtime`; otherwise scientific success yields `qualified_embodied_batch_replay`. Only the first enables complete live mode.
 
 ## Live qualification policy
 

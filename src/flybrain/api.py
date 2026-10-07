@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import queue
 from pathlib import Path
 from typing import Any, Literal
@@ -13,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from .capabilities import build_capability_report
 from .contracts import jsonable
 from .runtime import OfflineJobManager, RunManager
+from . import research_replay
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -34,7 +36,7 @@ class StimulusRequest(StrictModel):
     odor_decay: float = Field(0.01, ge=0, le=1)
     threat_size_deg: float = Field(12.0, ge=0.1, le=170)
     threat_speed_mm_s: float = Field(6.0, ge=0, le=1000)
-    threat_trajectory: Literal["crossing", "approach", "orbit"] = "crossing"
+    threat_trajectory: Literal["crossing", "approach", "orbit", "pursuit"] = "crossing"
     temperature_c: float = Field(25.0, ge=5, le=45)
 
 
@@ -51,6 +53,9 @@ class RunRequest(StrictModel):
     background_rate_hz: float = Field(2.0, ge=0, le=1000)
     lesions: list[str] = Field(default_factory=list)
     brain_output_connected: bool = True
+    runtime_policy: Literal["interactive_realtime", "scientific_unbounded"] = "interactive_realtime"
+    motor_timescale_s: float = Field(.15, ge=.001, le=10)
+    background_policy: Literal["exclude_outputs", "legacy_uniform"] = "exclude_outputs"
 
 
 class EnvironmentPatch(StrictModel):
@@ -63,15 +68,26 @@ class EnvironmentPatch(StrictModel):
     odor_decay: float | None = Field(None, ge=0, le=1)
     threat_size_deg: float | None = Field(None, ge=0.1, le=170)
     threat_speed_mm_s: float | None = Field(None, ge=0, le=1000)
-    threat_trajectory: Literal["crossing", "approach", "orbit"] | None = None
+    threat_trajectory: Literal["crossing", "approach", "orbit", "pursuit"] | None = None
     temperature_c: float | None = Field(None, ge=5, le=45)
 
 
 class OfflineRequest(StrictModel):
-    backend: Literal["brian2_numpy", "kaggle_genn"] = "brian2_numpy"
+    backend: Literal["brian2_numpy", "kaggle_genn", "persistent_genn"] = "brian2_numpy"
+    mode: Literal["neural", "embodied"] = "neural"
     duration_ms: Literal[5, 10, 25, 50] | None = None
     duration_s: Literal[10, 60, 300] | None = None
     seed: int = Field(0, ge=0)
+    stimulus: StimulusRequest | None = None
+    stimulus_events: list["StimulusEventRequest"] = Field(default_factory=list)
+
+
+class StimulusEventRequest(StrictModel):
+    time_s: float = Field(ge=0)
+    patch: EnvironmentPatch
+
+
+OfflineRequest.model_rebuild()
 
 
 app = FastAPI(
@@ -102,6 +118,24 @@ def index() -> FileResponse:
 @app.get("/api/capabilities")
 def capabilities() -> Any:
     return jsonable(build_capability_report(ROOT))
+
+
+@app.get("/api/neuropil-layout")
+def neuropil_layout() -> Any:
+    return json.loads((ROOT / "config" / "neuropil_layout.json").read_text(encoding="utf-8"))
+
+
+@app.get("/api/research-recording")
+def research_recording_status() -> Any:
+    return research_replay.status(ROOT)
+
+
+@app.get("/api/research-recording/frames")
+def research_recording_frames(cursor: int = Query(0,ge=0), limit: int = Query(20,ge=1,le=20), seek_s: float | None = Query(None,ge=0)) -> Any:
+    try:
+        return research_replay.frames(ROOT,cursor,limit,seek_s)
+    except (ValueError,OSError) as exc:
+        raise HTTPException(status_code=409,detail=str(exc)) from exc
 
 
 @app.post("/api/runs", status_code=202)
@@ -166,7 +200,16 @@ def create_offline_job(request: OfflineRequest) -> Any:
             duration_ms,
             request.seed,
             backend=request.backend,
+            mode=request.mode,
             duration_s=request.duration_s,
+            stimulus=(request.stimulus or StimulusRequest()).model_dump(),
+            stimulus_events=tuple(
+                {
+                    "time_s": event.time_s,
+                    "patch": event.patch.model_dump(exclude_none=True),
+                }
+                for event in request.stimulus_events
+            ),
         )
     except (RuntimeError, ValueError) as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
@@ -180,14 +223,20 @@ def get_offline_job(job_id: str) -> Any:
         raise HTTPException(status_code=404, detail="offline job not found") from exc
 
 
+@app.get("/api/offline-jobs")
+def list_offline_jobs() -> Any:
+    return offline.list()
+
+
 @app.get("/api/offline-jobs/{job_id}/frames")
 def get_offline_frames(
     job_id: str,
     cursor: int = Query(0, ge=0),
     limit: int = Query(500, ge=1, le=500),
+    seek_s: float | None = Query(None, ge=0),
 ) -> Any:
     try:
-        return jsonable(offline.frames(job_id, cursor, limit))
+        return jsonable(offline.frames(job_id, cursor, limit, seek_s=seek_s))
     except KeyError as exc:
         raise HTTPException(status_code=404, detail="offline job not found") from exc
     except ValueError as exc:

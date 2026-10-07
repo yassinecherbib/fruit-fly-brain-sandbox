@@ -8,7 +8,7 @@ import pyarrow.parquet as pq
 import pytest
 from fastapi.testclient import TestClient
 
-from flybrain.api import app
+from flybrain.api import app, offline
 from flybrain.contracts import (
     BodyTelemetry,
     BrainStep,
@@ -60,6 +60,47 @@ def test_local_dashboard_and_capability_gate():
         )
         assert response.status_code == 409
         assert "five-minute" in response.json()["detail"]
+
+
+def test_offline_api_preserves_legacy_defaults_and_validates_new_contract(monkeypatch):
+    calls = []
+
+    def fake_create(duration_ms, seed, **kwargs):
+        if kwargs.get("backend") == "brian2_numpy" and kwargs.get("mode") == "embodied":
+            raise ValueError("the historical Brian2 offline backend is neural-only")
+        calls.append((duration_ms, seed, kwargs))
+        return {"job_id": "offline-test", "state": "queued", **kwargs}
+
+    monkeypatch.setattr(offline, "create", fake_create)
+    with TestClient(app) as client:
+        legacy = client.post("/api/offline-jobs", json={})
+        assert legacy.status_code == 202
+        assert calls[-1][0] == 5 and calls[-1][2]["backend"] == "brian2_numpy"
+
+        embodied = client.post(
+            "/api/offline-jobs",
+            json={
+                "backend": "persistent_genn",
+                "mode": "embodied",
+                "duration_s": 60,
+                "seed": 7,
+                "stimulus_events": [
+                    {"time_s": 2.0, "patch": {"temperature_c": 28.0}}
+                ],
+            },
+        )
+        assert embodied.status_code == 202
+        assert calls[-1][0] is None and calls[-1][2]["duration_s"] == 60
+        assert calls[-1][2]["stimulus_events"][0]["time_s"] == 2.0
+
+        assert client.post(
+            "/api/offline-jobs",
+            json={"backend": "kaggle_genn", "duration_s": 11},
+        ).status_code == 422
+        assert client.post(
+            "/api/offline-jobs",
+            json={"backend": "brian2_numpy", "mode": "embodied"},
+        ).status_code == 409
 
 
 def test_parquet_recording_and_manifest_are_complete(tmp_path: Path):

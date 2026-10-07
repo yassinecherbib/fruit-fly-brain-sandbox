@@ -15,6 +15,8 @@ This is deliberate: the instrument is local, single-user, reproducibility-orient
   flywire/FAFB_v783/model-ready/
     Completeness_783.csv
     Connectivity_783.parquet
+    circuit_complete_v783.npz
+    circuit_complete_v783.npz.manifest.json
   flywire/FAFB_v783/codex-annotations/
     consolidated_cell_types.csv.gz
     connections_princeton.csv.gz
@@ -43,16 +45,12 @@ The recorder rotates when five simulated seconds have elapsed or 50,000 buffered
 
 ## Offline job schema
 
-An offline job writes:
+Every offline directory contains `job-manifest.json`: canonical request and hash, backend/mode, durable state, measured progress, transition events, and validated output paths. Historical Brian2 jobs retain `selected-neuron-spikes.parquet`, `region-summary.parquet`, and `offline-manifest.json`.
 
-- `selected-neuron-spikes.parquet` — rows for the evidence-registry neuron IDs only;
-- `region-summary.parquet` — synapse-weighted proxy values for selected regions;
-- `offline-manifest.json` — mode, duration, seed, stimulated ID, selected spike count, hashes, source commits, wall time, and produced files.
-
-The upstream raw full-model spike file is deleted after filtering to the selected output file. This is an intentional storage decision recorded in the manifest.
+Remote validated jobs contain the provider proof/report, `exact-recurrence-spikes.parquet`, `validated-result.json`, and `replay-frames.parquet`. Embodied jobs also contain sampled camera NPZ files, `camera-trace.parquet`, production recorder Parquet parts/manifest, and physics/performance gates. Replay is one lossless row per 50 ms control window and is read by stable indexed cursor/row groups.
 
 ## Retention, recovery, and concurrency
 
-There is no automatic retention or cleanup policy. Run directories remain until a user removes them. A completed run can be analyzed without the web process because its Parquet and manifest files are self-describing. Active run handles are not recoverable after an API-process restart, so operators should treat a restart during simulation as an interrupted experiment and inspect the run directory/manifest.
+There is no automatic retention or cleanup policy. Run directories remain until a user removes them. A completed run can be analyzed without the web process because its Parquet and manifest files are self-describing. Reduced live handles are not recoverable after an API restart. Offline handles are reconstructed: terminal jobs remain queryable, an identified active remote submission resumes polling without resubmission, and an uncertain submission is marked `blocked`.
 
 Only one live or offline brain worker may load at a time. This protects RAM and avoids two native simulation processes competing for the same laptop. The worker also enforces a 10 GB soft and 12 GB hard combined-memory policy.

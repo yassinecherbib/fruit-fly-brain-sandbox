@@ -3,7 +3,10 @@ from __future__ import annotations
 from collections import defaultdict
 from typing import Dict, Mapping
 
+import numpy as np
+
 from .contracts import BrainStep
+from .circuit import CompactRegionWeights
 
 
 class RegionActivityAggregator:
@@ -19,11 +22,14 @@ class RegionActivityAggregator:
         neuron_region_weights: Mapping[int, Mapping[str, float]] | None = None,
     ) -> None:
         self.weights: dict[int, dict[str, float]] = {}
+        self.compact: CompactRegionWeights | None = None
         if neuron_to_region:
             self.weights.update(
                 {int(key): {str(value): 1.0} for key, value in neuron_to_region.items()}
             )
-        if neuron_region_weights:
+        if isinstance(neuron_region_weights, CompactRegionWeights):
+            self.compact = neuron_region_weights
+        elif neuron_region_weights:
             for key, values in neuron_region_weights.items():
                 positive = {str(region): max(0.0, float(weight)) for region, weight in values.items()}
                 total = sum(positive.values())
@@ -33,6 +39,18 @@ class RegionActivityAggregator:
                     }
 
     def rates_by_region(self, step: BrainStep) -> Dict[str, float]:
+        if self.compact is not None:
+            sums = np.zeros(len(self.compact.region_names), dtype=np.float64)
+            weight_sums = np.zeros(len(self.compact.region_names), dtype=np.float64)
+            for neuron_id, rate in step.rates_hz.items():
+                codes, weights = self.compact.entries(int(neuron_id))
+                if len(codes):
+                    np.add.at(sums, codes, float(rate) * weights)
+                    np.add.at(weight_sums, codes, weights)
+            return {
+                self.compact.region_names[index]: float(sums[index] / weight_sums[index])
+                for index in np.flatnonzero(weight_sums > 0)
+            }
         sums: defaultdict[str, float] = defaultdict(float)
         weight_sums: defaultdict[str, float] = defaultdict(float)
         for neuron_id, rate in step.rates_hz.items():

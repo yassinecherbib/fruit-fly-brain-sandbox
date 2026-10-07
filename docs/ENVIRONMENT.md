@@ -10,8 +10,18 @@ The application intentionally has very few application-specific environment vari
 | `-DataRoot` PowerShell parameter | Yes for non-default data location | `bootstrap.ps1`, `setup-python.ps1` | Selects where inputs, source checkouts, manifests, and runs are stored. Must match `config/dataset_manifest.json:data_root`. | `E:\fruit-fly-data` |
 | `-Port` PowerShell parameter | No | `start.ps1` | Loopback HTTP port for Uvicorn. | `8010` |
 | `VenvPath` PowerShell parameter | No | `setup-python.ps1` | Overrides the virtual-environment directory. | `E:\venvs\flybrain` |
+| `FLYBRAIN_PYTHON314` | No | `setup-python.ps1` | Explicit verified Python 3.14.6 executable. | `C:\Python314\python.exe` |
+| `FLYBRAIN_PYTHON314_DEV_ROOT` | No | `setup-python.ps1` | Matching root containing `Include\Python.h` and `libs\python314.lib`. | `C:\Python314` |
+| `FLYBRAIN_PYTHON312` | No | `setup_genn_venv.ps1` | Explicit Python 3.12 executable for PyGeNN. | `C:\Python312\python.exe` |
+| `-WheelCache` PowerShell parameter | No | `setup-python.ps1` | Installs the lock without network access from a predownloaded wheel directory. | `D:\wheel-cache\py314` |
+| `FLYBRAIN_KAGGLE_KERNEL` | No | Kaggle backend | Private kernel slug used for submit/status/download. | `account/flybrain-exact-recurrence` |
+| `FLYBRAIN_PERSISTENT_RUNNER_URL` | For persistent jobs | Persistent client | HTTPS base URL of the provisioned GPU worker. | `https://gpu.example.org` |
+| `FLYBRAIN_PERSISTENT_RUNNER_TOKEN` | For persistent jobs | Persistent client | Bearer token; never committed or logged. | `<secret>` |
+| `FLYBRAIN_RUNNER_TOKEN` | On GPU host | Persistent service | Server-side bearer token. | `<same secret>` |
+| `FLYBRAIN_RUNNER_JOBS` | No | Persistent service | Durable job volume. | `/var/lib/flybrain/jobs` |
+| `FLYBRAIN_COMPLETE_CIRCUIT` | On GPU host | Persistent service | Read-only complete NPZ mount. | `/data/circuit_complete_v783.npz` |
 
-There are no `DATABASE_URL`, auth-token, cloud-provider, LLM, or client-secret variables in the repository. No secret should be added to the committed manifests. Codex/FlyWire access, if required, is handled by the external browser/session used to download data; the runtime itself does not call a user account API.
+There is no `DATABASE_URL`, cloud-provider, LLM, or committed client secret. Kaggle uses its external SDK credential store; persistent runner tokens are environment-only and redacted from durable errors. No secret should be added to a manifest or report.
 
 ## Client-visible versus server-only values
 

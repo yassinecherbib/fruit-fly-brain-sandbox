@@ -1,12 +1,28 @@
 const $ = (id) => document.getElementById(id);
+const ACTIVE_JOB_STATES = new Set(["queued", "submitting", "starting", "running", "downloading", "validating"]);
 const state = {
   runId: null,
   socket: null,
   capabilities: null,
   latest: null,
   spikes: [],
+  spikeClasses: new Map(),
   paused: false,
-  startWall: 0,
+  neuropilLayout: [],
+  scheduledEvents: [],
+  offlineJobId: null,
+  offlinePollTimer: null,
+  replay: {
+    jobId: null,
+    frames: [],
+    cursor: 0,
+    nextCursor: 0,
+    totalFrames: 0,
+    pageIndex: 0,
+    playing: false,
+    timer: null,
+    requestVersion: 0,
+  },
 };
 
 function toast(message, error = false) {
@@ -14,27 +30,28 @@ function toast(message, error = false) {
   node.textContent = message;
   node.className = `show${error ? " error" : ""}`;
   clearTimeout(node.timer);
-  node.timer = setTimeout(() => node.className = "", 3600);
+  node.timer = setTimeout(() => { node.className = ""; }, 3600);
 }
 
 async function request(url, options = {}) {
-  const response = await fetch(url, {
-    headers: {"Content-Type": "application/json"},
-    ...options,
-  });
+  const response = await fetch(url, {headers: {"Content-Type": "application/json"}, ...options});
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(payload.detail || `Request failed (${response.status})`);
   return payload;
 }
 
 function setRunState(value) {
+  arena3d.sourceState = value;
   const chip = $("stateChip");
   chip.className = `chip ${value}`;
   chip.querySelector("b").textContent = value[0].toUpperCase() + value.slice(1);
   const active = ["initializing", "running", "paused", "stopping"].includes(value);
-  $("startButton").disabled = active || !state.capabilities?.selected_circuit;
+  const policy = state.capabilities?.runtime_policies?.[$("runtimePolicy").value];
+  $("startButton").disabled = active || !policy?.available || !$("circuit").value;
+  for (const id of ["runtimePolicy", "circuit", "backend", "duration", "seed"]) $(id).disabled = active;
   $("pauseButton").disabled = !active || value === "initializing" || value === "stopping";
   $("stopButton").disabled = !active;
+  $("researchPlay").disabled = active || !state.researchReady;
   $("pauseButton").textContent = value === "paused" ? "Resume" : "Pause";
   $("recordingValue").textContent = value === "running" ? "RECORDING" : value.toUpperCase();
   document.querySelector(".bottom-left").classList.toggle("recording", value === "running");
@@ -42,32 +59,65 @@ function setRunState(value) {
 
 async function loadCapabilities() {
   try {
-    const caps = await request("/api/capabilities");
+    const [caps, layout] = await Promise.all([request("/api/capabilities"), request("/api/neuropil-layout")]);
     state.capabilities = caps;
-    const notice = $("availability");
-    const circuit = $("circuit");
-    circuit.innerHTML = "";
-    if (caps.selected_circuit) {
-      circuit.add(new Option(caps.selected_circuit.replace("fafb-v783-", "") + " neurons · qualified", caps.selected_circuit));
-      notice.className = "notice good";
-      const backendLabel = caps.neural_backends.cython.available
-        ? caps.neural_backends.cython.label
-        : caps.neural_backends.numpy.label;
-      notice.textContent = `${caps.selected_circuit} passed the five-minute loop gate. ${backendLabel}; ${caps.memory.soft_limit_gb} GB soft limit.`;
-      $("startButton").disabled = false;
-    } else {
-      circuit.add(new Option("No qualified circuit", ""));
-      notice.className = "notice";
-      notice.textContent = caps.warnings.find(x => x.includes("five-minute")) || "Live mode is awaiting its laptop benchmark.";
-      $("startButton").disabled = true;
+    state.spikeClasses.clear();
+    for (const [key, kind] of [["visual_threat", "lc4"], ["descending_steering", "dna"], ["descending_forward", "dnp"]]) {
+      for (const neuron of caps.modalities?.[key]?.neurons || []) state.spikeClasses.set(String(neuron.flywire_id), kind);
     }
+    state.neuropilLayout = layout.regions || [];
+    configureRunPolicy();
     const cythonAvailable = caps.neural_backends.cython.available;
     $("backend").querySelector('[value="cython"]').disabled = !cythonAvailable;
     $("backend").value = cythonAvailable ? "cython" : "numpy";
+    const kaggle = $("offlineBackend").querySelector('[value="kaggle_genn"]');
+    const persistent = $("offlineBackend").querySelector('[value="persistent_genn"]');
+    const kaggleCapability = caps.neural_backends.kaggle_genn;
+    const persistentCapability = caps.neural_backends.persistent_genn;
+    kaggle.disabled = !(kaggleCapability?.available && kaggleCapability?.verified);
+    persistent.disabled = !(persistentCapability?.available && persistentCapability?.verified);
+    kaggle.title = kaggleCapability?.reason || "Kaggle qualification is unavailable";
+    persistent.title = persistentCapability?.reason || "Persistent qualification is unavailable";
+    if ($("offlineBackend").selectedOptions[0]?.disabled) $("offlineBackend").value = "brian2_numpy";
+    configureOfflineForm();
+    setRunState("idle");
+    renderRegions({});
+    await recoverLatestJob();
   } catch (error) {
     $("availability").textContent = error.message;
     toast(error.message, true);
   }
+}
+
+function configureRunPolicy() {
+  const science = $("runtimePolicy").value === "scientific_unbounded";
+  const policy = state.capabilities?.runtime_policies?.[$("runtimePolicy").value];
+  const circuit = $("circuit");
+  const previous = circuit.value;
+  circuit.replaceChildren();
+  const versions = science ? (policy?.circuits || []) : (policy?.selected_circuit ? [policy.selected_circuit] : []);
+  for (const version of versions) circuit.add(new Option(version === "fafb-v783-complete" ? "Complete FAFB · 138,639 neurons" : `${version.replace("fafb-v783-", "")} neurons`, version));
+  if (versions.includes(previous)) circuit.value = previous;
+  if (!versions.length) circuit.add(new Option("No available circuit", ""));
+  $("availability").className = "notice";
+  $("availability").textContent = science ? "Recorded closed loop in simulation time. Runs may be slow; gait remains a FlyGym proxy." : (policy?.reason || "Real-time qualification unavailable.");
+  setRunState(state.runId ? $("stateChip").querySelector("b").textContent.toLowerCase() : "idle");
+}
+
+function stimulusPayload() {
+  return {
+    odor_type: "vinegar",
+    odor_x_mm: Number($("odorX").value),
+    odor_y_mm: 0,
+    odor_radius_mm: 12,
+    odor_intensity: Number($("odor").value),
+    odor_diffusion: 0.8,
+    odor_decay: 0.01,
+    threat_size_deg: Number($("threatSize").value),
+    threat_speed_mm_s: Number($("threatSpeed").value),
+    threat_trajectory: $("trajectory").value,
+    temperature_c: Number($("temperature").value),
+  };
 }
 
 function runPayload() {
@@ -79,28 +129,26 @@ function runPayload() {
     recording_policy: "required",
     control_window_ms: 50,
     display_fps: 10,
-    stimulus: {
-      odor_type: "vinegar",
-      odor_x_mm: Number($("odorX").value),
-      odor_y_mm: 0,
-      odor_radius_mm: 12,
-      odor_intensity: Number($("odor").value),
-      odor_diffusion: .8,
-      odor_decay: .01,
-      threat_size_deg: Number($("threatSize").value),
-      threat_speed_mm_s: Number($("threatSpeed").value),
-      threat_trajectory: $("trajectory").value,
-      temperature_c: Number($("temperature").value),
-    },
+    stimulus: stimulusPayload(),
+    runtime_policy: $("runtimePolicy").value,
+    motor_timescale_s: .15,
+    background_policy: "exclude_outputs",
   };
 }
 
 async function startRun() {
   try {
+    stopReplay();
+    state.replay.requestVersion += 1;
+    $("replayControls").hidden = true;
+    $("controlsTitle").textContent = "Run controls";
+    document.querySelector(".chart-panel .kicker").textContent = "Live circuit";
+    document.querySelector(".chart-panel h2").textContent = "Live spikes";
+    configureRunPolicy();
     const result = await request("/api/runs", {method: "POST", body: JSON.stringify(runPayload())});
     state.runId = result.run_id;
     state.spikes = [];
-    state.startWall = performance.now();
+    state.rasterSampled = false;
     setRunState(result.state);
     connectSocket();
     addEvent(0, `Run ${result.run_id} created; scientific recording required.`);
@@ -115,7 +163,7 @@ function connectSocket() {
   socket.onmessage = ({data}) => {
     const snapshot = JSON.parse(data);
     setRunState(snapshot.state);
-    if (snapshot.latest) renderTelemetry(snapshot.latest);
+    if (snapshot.latest && (snapshot.latest.run_id !== state.latest?.run_id || snapshot.latest.time_s !== state.latest?.time_s)) renderTelemetry(snapshot.latest);
     if (snapshot.final) {
       const message = snapshot.final.message || `Run ${snapshot.state}; data saved to ${snapshot.final.run_dir || "the run folder"}.`;
       toast(message, snapshot.state === "error");
@@ -133,21 +181,18 @@ async function lifecycle(action) {
 
 function addEvent(time, text) {
   const node = document.createElement("p");
-  node.innerHTML = `<time>${Number(time).toFixed(2)}s</time>${escapeText(text)}`;
+  const stamp = document.createElement("time");
+  stamp.textContent = `${Number(time).toFixed(2)}s`;
+  node.append(stamp, document.createTextNode(String(text)));
   $("events").prepend(node);
   while ($("events").children.length > 6) $("events").lastChild.remove();
 }
 
-function escapeText(text) {
-  const div = document.createElement("div"); div.textContent = String(text); return div.innerHTML;
-}
-
 function renderTelemetry(frame) {
   state.latest = frame;
-  const sensory = frame.sensory, motor = frame.motor, body = frame.body, brain = frame.brain;
+  const {sensory, motor, body, brain} = frame;
   $("runClock").textContent = formatTime(frame.time_s);
-  $("speedMetric").textContent = `${frame.simulation_speed.toFixed(2)}×`;
-  $("fpsMetric").textContent = `${frame.render_fps.toFixed(1)} fps`;
+  $("speedMetric").textContent = `${Number(frame.simulation_speed).toFixed(2)}×`;
   $("memoryMetric").textContent = `${Math.round(frame.memory_mb)} MB`;
   $("writerMetric").textContent = `${frame.writer_backlog} rows`;
   $("gaitValue").textContent = motor.gait.toUpperCase();
@@ -166,20 +211,66 @@ function renderTelemetry(frame) {
   renderArena(frame);
   renderRegions(brain.region_proxy_activity || {});
   appendSpikes(brain.spikes || [], frame.time_s);
-  (frame.events || []).forEach(event => {
+  (frame.events || []).forEach((event) => {
     const key = JSON.stringify(event);
-    if (key !== state.lastEvent) { addEvent(event.time_s || frame.time_s, event.type.replaceAll("_", " ")); state.lastEvent = key; }
+    if (key !== state.lastEvent) {
+      addEvent(event.time_s || frame.time_s, event.type.replaceAll("_", " "));
+      state.lastEvent = key;
+    }
   });
+}
+
+function renderReplayFrame(frame) {
+  arena3d.sourceState = state.replay.playing ? "replay" : "paused";
+  $("runClock").textContent = formatTime(frame.time_s);
+  $("recordingValue").textContent = "REPLAY";
+  const research = state.replay.jobId === "research";
+  $("offlineModeTag").textContent = research ? "Full brain · walking validation failed" : `${frame.mode} · recorded replay`;
+  const brain = frame.brain || {spikes: [], rates_hz: {}, region_activity: {}};
+  state.rasterSampled = state.rasterSampled || Boolean(brain.preview_sampled);
+  const spikes = (brain.spikes || []).map((item) => ({
+    time_s: Number(item.timestep) * 0.0001,
+    neuron_id: String(item.flywire_id),
+  }));
+  appendSpikes(spikes, frame.time_s);
+  if (frame.body && frame.motor && frame.environment && frame.sensory) {
+    renderTelemetry({
+      ...frame,
+      brain: {spikes: [], rates_hz: brain.rates_hz || {}, region_proxy_activity: brain.region_activity || {}},
+      simulation_speed: 0,
+      render_fps: 0,
+      memory_mb: 0,
+      writer_backlog: 0,
+      events: [],
+    });
+  } else {
+    renderRegions(brain.region_activity || {});
+    renderDescending(brain.rates_hz || {});
+    renderNeuralOnlyArena(frame.time_s);
+  }
+  $("stateChip").className = "chip replay";
+  $("stateChip").querySelector("b").textContent = "Replay";
+  $("speedMetric").textContent = "Recorded";
+  if (research) {
+    const performance = state.researchRecording?.performance || {};
+    $("memoryMetric").textContent = `${Math.round(Number(performance.host_memory_gb || 0) * 1024)} MB recorded`;
+    $("controlsTitle").textContent = "New local experiment";
+    $("availability").textContent = "Viewing a saved full-brain GPU experiment. These controls configure a new local run; they do not change the recording.";
+    document.querySelector(".chart-panel .kicker").textContent = "Full brain · recorded";
+    document.querySelector(".chart-panel h2").textContent = "Recorded spikes";
+  }
+  $("replaySeek").value = frame.time_s;
+  $("replayTime").value = formatTime(frame.time_s);
 }
 
 function renderDescending(rates) {
   const mods = state.capabilities?.modalities || {};
   const dnp = mods.descending_forward?.neurons || [];
   const dna = mods.descending_steering?.neurons || [];
-  const mean = dnp.length ? dnp.reduce((a, n) => a + Number(rates[n.flywire_id] || 0), 0) / dnp.length : 0;
-  const sideMean = side => {
-    const cells = dna.filter(n => n.side === side);
-    return cells.length ? cells.reduce((a, n) => a + Number(rates[n.flywire_id] || 0), 0) / cells.length : 0;
+  const mean = dnp.length ? dnp.reduce((sum, neuron) => sum + Number(rates[neuron.flywire_id] || rates[String(neuron.flywire_id)] || 0), 0) / dnp.length : 0;
+  const sideMean = (side) => {
+    const cells = dna.filter((neuron) => neuron.side === side);
+    return cells.length ? cells.reduce((sum, neuron) => sum + Number(rates[neuron.flywire_id] || rates[String(neuron.flywire_id)] || 0), 0) / cells.length : 0;
   };
   $("dnpValue").textContent = `${mean.toFixed(1)} Hz`;
   $("dnaValue").textContent = `${(sideMean("right") - sideMean("left")).toFixed(1)} Hz`;
@@ -191,67 +282,377 @@ function formatTime(seconds) {
   return `${minutes}:${rest}`;
 }
 
-function renderArena(frame) {
-  const canvas = $("arenaCanvas"), ctx = canvas.getContext("2d");
-  const {width:w,height:h} = canvas; const body = frame.body, env = frame.environment;
-  ctx.clearRect(0,0,w,h);
-  const grad = ctx.createLinearGradient(0,0,0,h); grad.addColorStop(0,"#0b1714"); grad.addColorStop(1,"#050b09"); ctx.fillStyle=grad; ctx.fillRect(0,0,w,h);
-  ctx.strokeStyle="rgba(151,194,177,.07)"; ctx.lineWidth=1;
-  for(let x=0;x<w;x+=40){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke()} for(let y=0;y<h;y+=40){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke()}
-  const scale=7, cx=w/2, cy=h/2;
-  const map=(x,y)=>[cx+(x-body.x_mm)*scale,cy-(y-body.y_mm)*scale];
-  const [ox,oy]=map(env.odor_x_mm,env.odor_y_mm); const radius=env.odor_radius_mm*scale;
-  const odor=ctx.createRadialGradient(ox,oy,2,ox,oy,radius); odor.addColorStop(0,`rgba(111,212,208,${.2*env.odor_intensity})`); odor.addColorStop(1,"rgba(111,212,208,0)"); ctx.fillStyle=odor;ctx.fillRect(ox-radius,oy-radius,radius*2,radius*2);
-  ctx.fillStyle="#6fd4d0";ctx.beginPath();ctx.arc(ox,oy,3,0,Math.PI*2);ctx.fill();
-  const [tx,ty]=map(env.threat_x_mm,env.threat_y_mm); ctx.fillStyle="#ff8c70";ctx.shadowColor="#ff8c70";ctx.shadowBlur=12;ctx.beginPath();ctx.arc(tx,ty,Math.max(4,env.threat_size_deg*.35),0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
-  ctx.save();ctx.translate(cx,cy);ctx.rotate(-body.heading_rad);ctx.strokeStyle="#79f0b0";ctx.fillStyle="#172f27";ctx.lineWidth=2;
-  for(const side of [-1,1]) for(const offset of [-10,0,10]){ctx.beginPath();ctx.moveTo(offset,side*4);ctx.lineTo(offset-6,side*14);ctx.lineTo(offset+3,side*20);ctx.stroke()}
-  ctx.beginPath();ctx.ellipse(0,0,17,7,0,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.beginPath();ctx.arc(15,0,5,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.fillStyle="#79f0b0";ctx.beginPath();ctx.moveTo(22,0);ctx.lineTo(13,-4);ctx.lineTo(13,4);ctx.fill();ctx.restore();
-  ctx.fillStyle="rgba(232,242,237,.5)";ctx.font="10px ui-monospace";ctx.fillText("ODOR",ox+7,oy-7);ctx.fillText("THREAT",tx+8,ty-8);
+const arena3d = new FlyArena3D($("arenaCanvas"), $("viewStatus"), $("fpsMetric"));
+arena3d.previewEnvironment = {...stimulusPayload(), threat_x_mm: 30, threat_y_mm: 0};
+for (const [id, name] of [["viewOblique", "oblique"], ["viewTop", "top"], ["viewOverview", "overview"]]) {
+  $(id).addEventListener("click", () => arena3d.preset(name));
+}
+function renderArena(frame) { arena3d.update(frame); }
+function renderNeuralOnlyArena(time) {
+  $("viewStatus").textContent = `${formatTime(time)} · neural recording has no body poses`;
 }
 
 function renderRegions(regions) {
-  const root=$("neuropilMap"); const entries=Object.entries(regions).sort((a,b)=>b[1]-a[1]).slice(0,20);
-  root.innerHTML=""; const max=Math.max(1,...entries.map(x=>x[1]));
-  entries.forEach(([name,value])=>{const node=document.createElement("div");node.className="region";node.style.setProperty("--a",(.08+.72*value/max).toFixed(2));node.innerHTML=`<b>${escapeText(name)}</b><span>${Number(value).toFixed(1)}</span>`;root.appendChild(node)});
-  if(!entries.length){["LO_L","LO_R","GNG","SMP_L","SMP_R","AL_L","AL_R","LH_L","LH_R","WED"].forEach(name=>{const node=document.createElement("div");node.className="region";node.style.setProperty("--a",".03");node.innerHTML=`<b>${name}</b><span>0.0</span>`;root.appendChild(node)})}
+  const root = $("neuropilMap");
+  root.replaceChildren();
+  if (!Object.keys(regions).length) {
+    const note = document.createElement("p");
+    note.className = "fineprint";
+    note.textContent = "Regional activity is unavailable for this frame. The compact GPU graph retains all connections but omits regional annotations.";
+    root.append(note);
+    return;
+  }
+  const values = state.neuropilLayout.map((region) => Number(regions[region.id] || 0));
+  const maximum = Math.max(1, ...values);
+  const normalized = $("regionScale").value === "normalized";
+  state.neuropilLayout.forEach((region, index) => {
+    const value = values[index];
+    const intensity = normalized ? value / maximum : Math.min(1, value / 150);
+    const node = document.createElement("div");
+    node.className = "region";
+    node.style.gridColumn = String(region.x + 1);
+    node.style.gridRow = String(region.y + 1);
+    node.style.setProperty("--a", (0.05 + 0.75 * intensity).toFixed(2));
+    node.setAttribute("aria-label", `${region.label} ${region.side}, ${value.toFixed(1)} weighted hertz`);
+    const label = document.createElement("b");
+    label.textContent = region.side === "midline" ? region.label : `${region.label}·${region.side[0].toUpperCase()}`;
+    const number = document.createElement("span");
+    number.textContent = value.toFixed(1);
+    node.append(label, number);
+    root.append(node);
+  });
 }
 
 function spikeClass(id) {
-  const mods=state.capabilities?.modalities||{};
-  const inPop=(key)=>(mods[key]?.neurons||[]).some(n=>String(n.flywire_id)===String(id));
-  return inPop("descending_forward")?"dnp":inPop("descending_steering")?"dna":inPop("visual_threat")?"lc4":"other";
+  return state.spikeClasses.get(String(id)) || "other";
 }
 
 function appendSpikes(spikes, now) {
-  spikes.forEach(s=>state.spikes.push({time:Number(s.time_s),id:String(s.neuron_id),kind:spikeClass(s.neuron_id)}));
-  state.spikes=state.spikes.filter(s=>s.time>=now-5);
-  $("spikeCount").textContent=`${state.spikes.length} spikes / 5 s`;
-  const canvas=$("rasterCanvas"),ctx=canvas.getContext("2d"),w=canvas.width,h=canvas.height;ctx.clearRect(0,0,w,h);ctx.fillStyle="#07110e";ctx.fillRect(0,0,w,h);
-  ctx.strokeStyle="rgba(255,255,255,.06)"; for(let x=0;x<w;x+=w/5){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke()}
-  const colors={dnp:"#79f0b0",dna:"#ff8c70",lc4:"#6fd4d0",other:"#668078"};
-  for(const s of state.spikes){const x=w-(now-s.time)/5*w;let y=10;try{y=8+Number(BigInt(s.id)%BigInt(h-16))}catch{}ctx.fillStyle=colors[s.kind];ctx.fillRect(x,y,2,s.kind==="other"?2:4)}
+  spikes.forEach((spike) => state.spikes.push({time: Number(spike.time_s), id: String(spike.neuron_id), kind: spikeClass(spike.neuron_id)}));
+  state.spikes = state.spikes.filter((spike) => spike.time >= now - 5 && spike.time <= now);
+  if(state.spikes.length > 10000) { state.spikes = state.spikes.slice(-10000); state.rasterSampled = true; }
+  $("spikeCount").textContent = state.rasterSampled ? `${state.spikes.length} displayed · sampled raster` : `${state.spikes.length} spikes / 5 s`;
+  const canvas = $("rasterCanvas");
+  const ctx = canvas.getContext("2d");
+  const {width: w, height: h} = canvas;
+  ctx.clearRect(0, 0, w, h); ctx.fillStyle = "#07110e"; ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = "rgba(255,255,255,.06)";
+  for (let x = 0; x < w; x += w / 5) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+  const colors = {dnp: "#79f0b0", dna: "#ff8c70", lc4: "#6fd4d0", other: "#668078"};
+  for (const spike of state.spikes) {
+    const x = w - (now - spike.time) / 5 * w;
+    let y = 10;
+    try { y = 8 + Number(BigInt(spike.id) % BigInt(h - 16)); } catch {}
+    ctx.fillStyle = colors[spike.kind]; ctx.fillRect(x, y, 2, spike.kind === "other" ? 2 : 4);
+  }
 }
 
 let liveTimer;
 async function patchEnvironment(field, value) {
-  if (!state.runId || !["running","paused"].includes($("stateChip").classList[1])) return;
+  arena3d.previewEnvironment = {...stimulusPayload(), threat_x_mm: 30, threat_y_mm: 0};
+  if (!state.runId || !["running", "paused"].includes($("stateChip").classList[1])) return;
   clearTimeout(liveTimer);
-  liveTimer=setTimeout(async()=>{try{await request(`/api/runs/${state.runId}/environment`,{method:"PATCH",body:JSON.stringify({[field]:value})});addEvent(state.latest?.time_s||0,`${field} changed to ${value}`)}catch(error){toast(error.message,true)}},180);
+  liveTimer = setTimeout(async () => {
+    try {
+      await request(`/api/runs/${state.runId}/environment`, {method: "PATCH", body: JSON.stringify({[field]: value})});
+      addEvent(state.latest?.time_s || 0, `${field} changed to ${value}`);
+    } catch (error) { toast(error.message, true); }
+  }, 180);
+}
+
+function configureOfflineForm() {
+  const backend = $("offlineBackend").value;
+  const local = backend === "brian2_numpy";
+  const duration = $("offlineDuration");
+  duration.replaceChildren();
+  const options = local ? [[5, "5 ms"], [10, "10 ms"], [25, "25 ms"], [50, "50 ms"]] : [[10, "10 s"], [60, "60 s"], [300, "300 s"]];
+  options.forEach(([value, label]) => duration.add(new Option(label, String(value))));
+  $("offlineMode").disabled = local;
+  if (local) $("offlineMode").value = "neural";
+  $("scheduleBuilder").disabled = local;
+  $("addEventButton").disabled = local;
+  $("offlineDescription").textContent = local
+    ? "Runs the historical millisecond Brian2 whole-brain neural smoke test. It is not embodied and is replayed only after local output validation."
+    : "Runs a complete-brain batch. Output remains unavailable until identity, recurrence, graph, timestamps, and row counts pass local validation.";
+}
+
+function parseEventValue(field, text) {
+  if (field === "threat_trajectory") {
+    if (!["crossing", "approach", "orbit"].includes(text)) throw new Error("Trajectory must be crossing, approach, or orbit.");
+    return text;
+  }
+  const value = Number(text);
+  if (!Number.isFinite(value)) throw new Error("The scheduled value must be a finite number.");
+  return value;
+}
+
+function renderScheduledEvents() {
+  const root = $("scheduledEvents");
+  root.replaceChildren();
+  if (!state.scheduledEvents.length) {
+    const empty = document.createElement("li");
+    empty.className = "empty";
+    empty.textContent = "No timed changes. The initial environment remains constant.";
+    root.append(empty);
+    return;
+  }
+  state.scheduledEvents.forEach((event, index) => {
+    const row = document.createElement("li");
+    const label = document.createElement("span");
+    const [field, value] = Object.entries(event.patch)[0];
+    label.textContent = `${event.time_s.toFixed(2)} s · ${field} → ${value}`;
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "Remove";
+    remove.setAttribute("aria-label", `Remove change at ${event.time_s.toFixed(2)} seconds`);
+    remove.addEventListener("click", () => { state.scheduledEvents.splice(index, 1); renderScheduledEvents(); });
+    row.append(label, remove);
+    root.append(row);
+  });
+}
+
+function addScheduledEvent() {
+  const error = $("scheduleError");
+  error.textContent = "";
+  try {
+    const time = Number($("eventTime").value);
+    const duration = Number($("offlineDuration").value);
+    if (!Number.isFinite(time) || time < 0 || time >= duration) throw new Error("The change time must be inside the selected experiment duration.");
+    const field = $("eventField").value;
+    const value = parseEventValue(field, $("eventValue").value.trim());
+    state.scheduledEvents.push({time_s: time, patch: {[field]: value}});
+    state.scheduledEvents.sort((a, b) => a.time_s - b.time_s);
+    renderScheduledEvents();
+  } catch (caught) {
+    error.textContent = caught.message;
+    $("eventValue").setAttribute("aria-invalid", "true");
+    $("eventValue").setAttribute("aria-describedby", "scheduleError");
+    $("eventValue").focus();
+  }
+}
+
+function offlinePayload() {
+  const backend = $("offlineBackend").value;
+  const local = backend === "brian2_numpy";
+  return {
+    backend,
+    mode: local ? "neural" : $("offlineMode").value,
+    seed: Number($("seed").value),
+    ...(local ? {duration_ms: Number($("offlineDuration").value)} : {
+      duration_s: Number($("offlineDuration").value),
+      stimulus: stimulusPayload(),
+      stimulus_events: state.scheduledEvents,
+    }),
+  };
+}
+
+function setOfflineBusy(busy) {
+  const button = $("offlineButton");
+  button.disabled = busy;
+  button.setAttribute("aria-busy", String(busy));
+  button.textContent = busy ? "Batch experiment running" : "Start batch experiment";
+}
+
+async function startOffline(event) {
+  event?.preventDefault();
+  try {
+    setOfflineBusy(true);
+    const result = await request("/api/offline-jobs", {method: "POST", body: JSON.stringify(offlinePayload())});
+    state.offlineJobId = result.job_id;
+    state.spikes = [];
+    $("replayControls").hidden = true;
+    updateJobStatus({state: result.state, details: {execution_stage: "queued", progress: {kind: "indeterminate"}}});
+    pollOffline(result.job_id);
+  } catch (error) {
+    setOfflineBusy(false);
+    $("offlineStatus").textContent = error.message;
+    toast(error.message, true);
+  }
+}
+
+function updateJobStatus(job) {
+  const details = job.details || {};
+  const stage = details.execution_stage || job.state;
+  $("offlineStage").textContent = stage.replaceAll("-", " ");
+  $("offlineStatus").textContent = details.message || `${job.state} · ${details.mode || "scientific batch"}`;
+  const progress = details.progress;
+  const track = $("offlineProgressTrack");
+  const bar = $("offlineProgress");
+  track.classList.remove("indeterminate");
+  if (typeof progress === "number") {
+    const percent = Math.max(0, Math.min(100, progress * 100));
+    bar.style.width = `${percent}%`;
+    track.setAttribute("aria-valuenow", percent.toFixed(0));
+  } else if (progress?.kind === "determinate" && Number(progress.target_s) > 0) {
+    const percent = Math.max(0, Math.min(100, Number(progress.simulated_s || 0) / Number(progress.target_s) * 100));
+    bar.style.width = `${percent}%`;
+    track.setAttribute("aria-valuenow", percent.toFixed(0));
+  } else {
+    bar.style.width = "35%";
+    track.classList.add("indeterminate");
+    track.removeAttribute("aria-valuenow");
+  }
+}
+
+async function pollOffline(id) {
+  clearTimeout(state.offlinePollTimer);
+  try {
+    const job = await request(`/api/offline-jobs/${id}`);
+    updateJobStatus(job);
+    if (ACTIVE_JOB_STATES.has(job.state)) {
+      state.offlinePollTimer = setTimeout(() => pollOffline(id), 1500);
+      return;
+    }
+    setOfflineBusy(false);
+    if (job.state === "completed") {
+      toast("Batch experiment validated. Recorded replay is ready.");
+      await prepareReplay(id, job.details);
+    } else {
+      toast(`Batch experiment ${job.state}.`, true);
+    }
+  } catch (error) {
+    setOfflineBusy(false);
+    $("offlineStatus").textContent = error.message;
+    toast(error.message, true);
+  }
+}
+
+async function recoverLatestJob() {
+  try {
+    const result = await request("/api/offline-jobs");
+    const latest = result.jobs?.[0];
+    if (!latest) return;
+    state.offlineJobId = latest.job_id;
+    updateJobStatus(latest);
+    if (ACTIVE_JOB_STATES.has(latest.state)) {
+      setOfflineBusy(true);
+      pollOffline(latest.job_id);
+    } else if (latest.state === "completed") {
+      await prepareReplay(latest.job_id, latest.details);
+    }
+  } catch (error) {
+    $("offlineStatus").textContent = `Job recovery unavailable: ${error.message}`;
+  }
+}
+
+async function prepareReplay(jobId, details, apiBase = null) {
+  state.replay.jobId = jobId;
+  state.replay.apiBase = apiBase || `/api/offline-jobs/${jobId}/frames`;
+  state.spikes = [];
+  state.rasterSampled = false;
+  state.replay.frames = [];
+  state.replay.cursor = 0;
+  state.replay.pageIndex = 0;
+  const duration = Number(details?.request?.scientific?.duration_s || details?.request?.scientific?.duration_ms / 1000 || details?.duration_s || 0);
+  $("replaySeek").max = String(Math.max(0.05, duration));
+  $("replaySeek").value = "0";
+  $("replayControls").hidden = false;
+  $("replayToggle").disabled = false;
+  await loadReplayPage({seekS: 0});
+}
+
+async function loadReplayPage({cursor = 0, seekS = null} = {}) {
+  const version = ++state.replay.requestVersion;
+  const query = new URLSearchParams({cursor: String(cursor), limit: "20"});
+  if (seekS !== null) query.set("seek_s", String(seekS));
+  const page = await request(`${state.replay.apiBase}?${query}`);
+  if (version !== state.replay.requestVersion) return;
+  state.replay.frames = page.frames || [];
+  state.replay.cursor = page.cursor;
+  state.replay.nextCursor = page.next_cursor;
+  state.replay.totalFrames = page.total_frames;
+  state.replay.pageIndex = 0;
+  if (state.replay.frames.length) renderReplayFrame(state.replay.frames[0]);
+}
+
+function stopReplay() {
+  state.replay.playing = false;
+  arena3d.sourceState = "paused";
+  clearTimeout(state.replay.timer);
+  $("replayToggle").textContent = "Play replay";
+  $("replayToggle").setAttribute("aria-pressed", "false");
+}
+
+async function advanceReplay() {
+  if (!state.replay.playing) return;
+  state.replay.pageIndex += 1;
+  if (state.replay.pageIndex >= state.replay.frames.length) {
+    if (state.replay.nextCursor >= state.replay.totalFrames) { stopReplay(); arena3d.sourceState = "completed"; return; }
+    await loadReplayPage({cursor: state.replay.nextCursor});
+  } else {
+    renderReplayFrame(state.replay.frames[state.replay.pageIndex]);
+  }
+  const speed = Number($("replaySpeed").value);
+  state.replay.timer = setTimeout(advanceReplay, 50 / speed);
+}
+
+function toggleReplay() {
+  state.replay.playing = !state.replay.playing;
+  arena3d.sourceState = state.replay.playing ? "replay" : "paused";
+  $("replayToggle").textContent = state.replay.playing ? "Pause replay" : "Play replay";
+  $("replayToggle").setAttribute("aria-pressed", String(state.replay.playing));
+  clearTimeout(state.replay.timer);
+  if (state.replay.playing) advanceReplay();
+}
+
+let seekTimer;
+function seekReplay() {
+  stopReplay();
+  clearTimeout(seekTimer);
+  const seconds = Number($("replaySeek").value);
+  $("replayTime").value = formatTime(seconds);
+  seekTimer = setTimeout(() => loadReplayPage({seekS: seconds}).catch((error) => toast(error.message, true)), 120);
 }
 
 function wireControls() {
-  $("startButton").onclick=startRun; $("stopButton").onclick=()=>lifecycle("stop"); $("pauseButton").onclick=()=>lifecycle($("stateChip").classList.contains("paused")?"resume":"pause");
-  $("resetButton").onclick=()=>{document.querySelectorAll("input[type=range]").forEach(x=>{x.value=x.defaultValue;x.dispatchEvent(new Event("input"))});$("seed").value=7;};
-  const bindings=[
-    ["duration","durationOut",null], ["odor","odorOut","odor_intensity"], ["temperature","tempOut","temperature_c"], ["threatSize","threatSizeOut","threat_size_deg"], ["threatSpeed","threatSpeedOut","threat_speed_mm_s"], ["odorX","odorXOut","odor_x_mm"]
+  $("resetButton").disabled = false;
+  $("startButton").addEventListener("click", startRun);
+  $("runtimePolicy").addEventListener("change", configureRunPolicy);
+  $("stopButton").addEventListener("click", () => lifecycle("stop"));
+  $("pauseButton").addEventListener("click", () => lifecycle($("stateChip").classList.contains("paused") ? "resume" : "pause"));
+  $("resetButton").addEventListener("click", () => {
+    document.querySelectorAll("input[type=range]").forEach((input) => { input.value = input.defaultValue; input.dispatchEvent(new Event("input")); });
+    $("seed").value = 7;
+  });
+  const bindings = [
+    ["duration", "durationOut", null], ["odor", "odorOut", "odor_intensity"], ["temperature", "tempOut", "temperature_c"],
+    ["threatSize", "threatSizeOut", "threat_size_deg"], ["threatSpeed", "threatSpeedOut", "threat_speed_mm_s"], ["odorX", "odorXOut", "odor_x_mm"],
   ];
-  bindings.forEach(([input,out,field])=>$(input).addEventListener("input",()=>{const n=Number($(input).value);$(out).value=["odor","temperature"].includes(input)?n.toFixed(input==="odor"?2:1):n;if(field)patchEnvironment(field,n)}));
-  $("trajectory").addEventListener("change",()=>patchEnvironment("threat_trajectory",$("trajectory").value));
-  $("offlineButton").onclick=startOffline;
+  bindings.forEach(([inputId, outputId, field]) => $(inputId).addEventListener("input", () => {
+    const value = Number($(inputId).value);
+    $(outputId).value = ["odor", "temperature"].includes(inputId) ? value.toFixed(inputId === "odor" ? 2 : 1) : value;
+    if (field) patchEnvironment(field, value);
+  }));
+  $("trajectory").addEventListener("change", () => patchEnvironment("threat_trajectory", $("trajectory").value));
+  $("regionScale").addEventListener("change", () => renderRegions(state.latest?.brain?.region_proxy_activity || {}));
+  $("offlineBackend").addEventListener("change", configureOfflineForm);
+  $("offlineForm").addEventListener("submit", startOffline);
+  $("addEventButton").addEventListener("click", addScheduledEvent);
+  $("replayToggle").addEventListener("click", toggleReplay);
+  $("replaySeek").addEventListener("input", seekReplay);
 }
 
-async function startOffline(){try{const result=await request("/api/offline-jobs",{method:"POST",body:JSON.stringify({duration_ms:Number($("offlineDuration").value),seed:Number($("seed").value)})});$("offlineStatus").textContent="Loading complete v783 brain…";pollOffline(result.job_id)}catch(error){toast(error.message,true)}}
-async function pollOffline(id){try{const job=await request(`/api/offline-jobs/${id}`);const d=job.details||{};$("offlineProgress").style.width=`${(d.progress||0)*100}%`;$("offlineStatus").textContent=d.message||`${job.state} · ${d.wall_seconds?d.wall_seconds.toFixed(1)+" s":"offline neural experiment"}`;if(["initializing","running"].includes(job.state))setTimeout(()=>pollOffline(id),1000);else toast(`Offline job ${job.state}.`,job.state==="error")}catch(error){toast(error.message,true)}}
-
-wireControls(); renderRegions({}); setRunState("idle"); loadCapabilities();
+wireControls();
+async function loadResearchRecording() {
+  try {
+    const recording = await request("/api/research-recording");
+    state.researchReady = recording.state === "ready";
+    state.researchRecording = recording;
+    $("researchStatus").textContent = recording.message || "GPU experiment is running; recording will appear here.";
+    $("researchPlay").disabled = !state.researchReady || ["initializing","running","paused","stopping"].includes($("stateChip").classList[1]);
+    if(["running","awaiting"].includes(recording.state)) setTimeout(loadResearchRecording,10000);
+  } catch (e) { $("researchStatus").textContent = `GPU recording unavailable: ${e.message}`; }
+}
+$("researchPlay").addEventListener("click", async () => {
+  try {
+    stopReplay();
+    await prepareReplay("research",state.researchRecording,"/api/research-recording/frames");
+    $("offlineModeTag").textContent = "Full brain · unqualified research recording";
+    $("offlineStatus").textContent = "Recorded on Kaggle GPU. Integrity checked; behavior remains unqualified. Raster displays a subset; all spikes are saved.";
+    if(!state.replay.playing) toggleReplay();
+  } catch(e) { toast(e.message,true); }
+});
+loadResearchRecording();
+renderScheduledEvents();
+setRunState("idle");
+loadCapabilities();

@@ -1,0 +1,22 @@
+services:
+  flybrain-runner:
+    build:
+      context: ../..
+      dockerfile: deploy/persistent-runner/Dockerfile
+    restart: unless-stopped
+    environment:
+      FLYBRAIN_RUNNER_TOKEN: ${FLYBRAIN_RUNNER_TOKEN:?set a long random token}
+      FLYBRAIN_COMPLETE_CIRCUIT: /data/circuit_complete_v783.npz
+      FLYBRAIN_RUNNER_JOBS: /var/lib/flybrain/jobs
+      MUJOCO_GL: egl
+      PYOPENGL_PLATFORM: egl
+    volumes:
+      - ${FLYBRAIN_COMPLETE_CIRCUIT:?mount the qualified full circuit}:/data/circuit_complete_v783.npz:ro
+      - flybrain-jobs:/var/lib/flybrain/jobs
+    ports:
+      - "127.0.0.1:8080:8080"
+    gpus: all
+    shm_size: "2gb"
+
+volumes:
+  flybrain-jobs:

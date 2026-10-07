@@ -20,6 +20,7 @@ brian2 = pytest.importorskip("brian2")
 
 from flybrain.circuit import CircuitDefinition  # noqa: E402
 from flybrain.genn_brain import PersistentGeNNBrain  # noqa: E402
+from flybrain.toolchain import configure_brian2_cache, ensure_msvc_environment  # noqa: E402
 
 DT_MS = 0.1
 WINDOW_S = 0.05
@@ -74,8 +75,11 @@ def reference_brian2_raster(
         mV,
         ms,
         start_scope,
+        prefs,
     )
 
+    ensure_msvc_environment()
+    configure_brian2_cache(prefs)
     start_scope()
     defaultclock.dt = DT_MS * ms
     n = len(circuit.neuron_ids)
@@ -110,7 +114,9 @@ def reference_brian2_raster(
         np.asarray([index for _, index in sorted_events], dtype=int),
         np.asarray([step * DT_MS for step, _ in sorted_events]) * ms,
     )
-    drive_syn = Synapses(drive, neurons, on_pre="v_post += 68.75*mV")
+    drive_syn = Synapses(
+        drive, neurons, on_pre="v_post += 68.75*mV * int(not_refractory_post)"
+    )
     drive_syn.connect(j="i")
 
     recurrent = None
@@ -121,7 +127,11 @@ def reference_brian2_raster(
             * 0.275
         )
         recurrent = Synapses(
-            neurons, neurons, model="w : volt", on_pre="g_post += w", delay=1.8 * ms
+            neurons,
+            neurons,
+            model="w : volt",
+            on_pre="g_post += w * int(not_refractory_post)",
+            delay=1.8 * ms,
         )
         recurrent.connect(i=circuit.pre_indices, j=circuit.post_indices)
         recurrent.w = weights * mV

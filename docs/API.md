@@ -1,5 +1,7 @@
 # API
 
+The run request additionally accepts `runtime_policy` (`interactive_realtime`, the API default, or `scientific_unbounded`), `motor_timescale_s` (default 0.15), and `background_policy` (`exclude_outputs`, default, or `legacy_uniform`). Science policy requires `recording_policy: "required"` and a duration containing whole control windows, permits all four reduced circuits and `fafb-v783-complete`, and does not require a wall-clock speed gate. Interactive qualification must match the upgraded model identity; historical reports alone do not unlock it. Capability responses include `runtime_policies` with available circuits. See [embodied upgrade](EMBODIED_UPGRADE.md) for model limits and CLI controls. Invalid policy/recording/duration combinations return 409; invalid enum/range fields return 422.
+
 The API is served by `flybrain.api:app` and is intended for the local dashboard and local experiment scripts. All HTTP requests must come from `127.0.0.1`, `::1`, or the test client. Other clients receive `403`. There is no authentication layer.
 
 Interactive OpenAPI docs are available at `/api/docs` while the server is running.
@@ -42,13 +44,13 @@ Important response fields:
 }
 ```
 
-`selected_circuit` is derived from `config/benchmarks.json`; it is not selected by the browser. A candidate must have a ≥300 s result, `realtime_ratio >= 1`, peak memory below 10 GB, zero lost records, and a passing result.
+The historical `selected_circuit` is derived from `config/benchmarks.json`; it is not selected by the browser. Current interactive admission additionally requires `config/embodied_upgrade_qualification.json` to match the upgraded code, graph, registry and requested settings, with a ≥300 s result, `realtime_ratio >= 1`, peak memory below 10 GB, zero lost records, finite physics, real cameras and descending output spikes. Use `runtime_policies` for current availability.
 
 ## Live runs
 
 ### `POST /api/runs`
 
-Creates one spawned live reduced-circuit worker. Returns `202`:
+Creates one spawned closed-loop worker for a reduced circuit, or the complete FAFB graph under science policy. Returns `202`:
 
 ```json
 {"run_id":"20260820T030000Z-a1b2c3d4","state":"initializing"}
@@ -59,9 +61,9 @@ Request body:
 | Field | Type/default | Validation and meaning |
 | --- | --- | --- |
 | `mode` | string, `live-reduced` | Only `live-reduced` is accepted. |
-| `duration_s` | number, `60` | `0.05` to `86400`. |
+| `duration_s` | number, `60` | `0.05` to `86400`; science requires whole control windows. |
 | `seed` | integer, `0` | Non-negative Brian2 seed. |
-| `circuit_version` | string, `fafb-v783-500` | Must equal the benchmark-selected circuit; otherwise `409`. |
+| `circuit_version` | string, `fafb-v783-500` | Science accepts available reduced circuits or `fafb-v783-complete`; interactive requires matching upgraded qualification. |
 | `backend` | `cython` or `numpy`, `cython` | Cython requires verified MSVC/SDK; NumPy is the fallback. |
 | `control_window_ms` | number, `50` | `1` to `1000`; body/brain orchestration interval. |
 | `display_fps` | number, `10` | `1` to `20`; telemetry display target, not physics frequency. |
@@ -70,6 +72,9 @@ Request body:
 | `background_rate_hz` | number, `2` | `0` to `1000`. |
 | `lesions` | integer array, `[]` | IDs must belong to the selected circuit. |
 | `brain_output_connected` | boolean, `true` | False forces neutral motor output. |
+| `runtime_policy` | string, `interactive_realtime` | `interactive_realtime` or `scientific_unbounded`. |
+| `motor_timescale_s` | number, `0.15` | `0.001` to `10`; population filter time constant. |
+| `background_policy` | string, `exclude_outputs` | `exclude_outputs` or historical `legacy_uniform`. |
 
 `stimulus` fields are `odor_type` (string), `odor_x_mm`, `odor_y_mm`, `odor_radius_mm` (`0.1..1000`), `odor_intensity` (`0..1`), `odor_diffusion` (`0.01..10`), `odor_decay` (`0..1`), `threat_size_deg` (`0.1..170`), `threat_speed_mm_s` (`0..1000`), `threat_trajectory` (`crossing`, `approach`, or `orbit`), and `temperature_c` (`5..45`).
 
@@ -120,39 +125,64 @@ Structural fields cannot be changed mid-run. The command queue is bounded, so a 
 
 ### `POST /api/offline-jobs`
 
-Queues a separate full-v783 neural-only job. Existing callers may omit
-`backend` and `duration_ms`; that remains the 5 ms local Brian2 job:
+Queues a durable offline job. Existing callers may omit `backend`, `mode`, and
+duration; that remains the 5 ms local Brian2 neural job:
 
 ```json
 {"duration_ms":5,"seed":7}
 ```
 
-For the offline Kaggle backend, use `{"backend":"kaggle_genn","duration_s":10,"seed":7}`.
-Its duration is exactly `10`, `60`, or `300` seconds; it is never a live
-controller. `duration_ms` is local-Brian2-only and must be exactly `5`, `10`,
-`25`, or `50`. `seed` is non-negative. Returns `202`:
+Remote backends are `kaggle_genn` and `persistent_genn`; their duration is
+exactly 10, 60, or 300 seconds. `mode` is `neural` or `embodied`.
+Kaggle embodied jobs are rejected until that target can execute the real body;
+the persistent target is the implemented embodied fallback. `stimulus` holds
+the initial environment and `stimulus_events` is an ordered array of
+`{"time_s": number, "patch": object}` changes within the duration.
+`duration_ms` is local-Brian2-only and exactly 5, 10, 25, or 50.
 
 ```json
-{"job_id":"offline-20260820T030000Z-a1b2c3d4","state":"initializing"}
+{
+  "backend": "persistent_genn",
+  "mode": "embodied",
+  "duration_s": 60,
+  "seed": 7,
+  "stimulus": {"temperature_c": 25, "odor_intensity": 0.7},
+  "stimulus_events": [
+    {"time_s": 10, "patch": {"temperature_c": 29}},
+    {"time_s": 30, "patch": {"threat_speed_mm_s": 12}}
+  ]
+}
 ```
 
-Only one live or offline brain worker may be active. The job forces Brian2 NumPy and does not use the body, camera, or motor decoder. `409` covers an active worker, invalid preset, missing model inputs, or worker setup failures.
+Returns `202`:
+
+```json
+{"job_id":"offline-20260820T030000Z-a1b2c3d4","state":"queued","backend":"persistent_genn","mode":"embodied","manifest_id":"..."}
+```
+
+Only one live or offline brain worker may be active. `409` covers concurrency or a semantically incompatible backend/mode/duration; Pydantic shape/bound errors return `422`.
 
 ### `GET /api/offline-jobs/{job_id}`
 
 Returns:
 
 ```json
-{"job_id":"...","state":"running","details":{"state":"running","progress":0.05}}
+{"job_id":"...","state":"running","execution_stage":"production_closed_loop","progress":{"kind":"determinate","simulated_s":12.5,"target_s":60}}
 ```
 
-Terminal states are `completed` and `error`. A completed detail object includes `wall_seconds`, `result_dir`, `manifest`, and the explicit mode label. Kaggle output is accepted only after job/nonce, graph, recurrence hash, Parquet schema/row count, and timestamp validation. Unknown IDs return `404`.
+States are `queued`, `submitting`, `starting`, `running`, `downloading`, `validating`, `completed`, `error`, or `blocked`. Progress is measured simulated time where the worker exposes it; poll-attempt counts are never presented as scientific progress. Output is accepted only after identity, recurrence/data/model/artifact hashes, UTC interval, graph/schema/timestep/counter checks, and—when embodied—real camera/body, physics, gait, motor-causality, neutral-disconnect, replay-spike, and memory gates. Unknown IDs return `404`.
+
+`GET /api/offline-jobs` lists all durable jobs reconstructed from run directories.
 
 ### `GET /api/offline-jobs/{job_id}/frames?cursor=<row>&limit=<1..500>`
 
-Returns paged replay rows as `frames`, `next_cursor`, and `complete`. The API
-does not expose a live Kaggle stream; replay starts only after a locally
-validated result has been downloaded.
+Returns indexed 50 ms control-window frames with `cursor`, `next_cursor`,
+`total_frames`, and `complete`. `limit` is 1..500; optional `seek_s` seeks by
+simulated time. Each frame carries manifest/mode/stage/seed identity,
+environment, sensory values, losslessly serialized integer-timestep/FlyWire-ID
+spikes, DN rates, neuropil activity, motor/body state, and an optional validated
+camera reference. Replay is unavailable (`409`) until local validation passes;
+it is recorded replay, never a live remote stream.
 
 ## Live telemetry WebSocket
 

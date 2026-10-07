@@ -40,8 +40,14 @@ class RunRecorder:
         flush_interval_s: float = 5.0,
         batch_row_limit: int = 50_000,
         max_queued_batches: int = 1,
+        snapshot: str = "783",
+        neuron_id_column: str = "flywire_id",
     ) -> None:
         self.run_dir = Path(run_dir)
+        if (snapshot, neuron_id_column) not in {("783", "flywire_id"), ("MaleCNS-v1.0", "body_id")}:
+            raise ValueError("recording snapshot and neuron ID namespace must agree")
+        self.snapshot = snapshot
+        self.neuron_id_column = neuron_id_column
         self.run_dir.mkdir(parents=True, exist_ok=False)
         self.run_id = run_id
         self.config = jsonable(config)
@@ -134,6 +140,8 @@ class RunRecorder:
                 "visual_change": sensory.threat_luminance,
                 "visual_motion": sensory.visual_motion,
                 "looming_expansion": sensory.looming_expansion,
+                "visual_fields_json": json.dumps(jsonable(sensory.visual_fields), separators=(",", ":")),
+                "visual_blank": sensory.visual_blank,
                 "odor_left": sensory.odor_left,
                 "odor_right": sensory.odor_right,
                 "temperature_c": sensory.temperature_c,
@@ -146,6 +154,7 @@ class RunRecorder:
                 "z_mm": body.z_mm,
                 "heading_rad": body.heading_rad,
                 "speed_mm_s": body.speed_mm_s,
+                "geometry_poses_json": json.dumps(jsonable(body.geometry_poses), separators=(",", ":")),
                 "simulation_speed": frame.simulation_speed,
                 "render_fps": frame.render_fps,
                 "memory_mb": frame.memory_mb,
@@ -157,7 +166,7 @@ class RunRecorder:
                 {
                     "run_id": frame.run_id,
                     "time_s": spike.time_s,
-                    "flywire_id": spike.neuron_id,
+                    self.neuron_id_column: spike.neuron_id,
                     "backend": frame.brain.backend,
                 }
             )
@@ -320,7 +329,7 @@ class RunRecorder:
             self.produced_files.append(path.name)
         manifest = RunManifest(
             run_id=self.run_id,
-            snapshot="783",
+            snapshot=self.snapshot,
             status=status,
             created_utc=self.created_utc,
             config=self.config,

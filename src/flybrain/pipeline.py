@@ -1,17 +1,11 @@
 from __future__ import annotations
 
 from typing import Mapping, Protocol, Sequence
+from .backends import BrainBackend, NeuralEncoder, MotorBackend, SensorFrontend
 
 from .activity import RegionActivityAggregator
 from .adapters import DescendingDecoder, SensoryEncoder
 from .contracts import BrainStep, MotorCommand, SensoryFrame
-
-
-class BrainBackend(Protocol):
-    def step(
-        self, time_s: float, drives_hz: Mapping[int, float], *, window_s: float = 0.05
-    ) -> BrainStep:
-        """Advance the neural backend and return spikes/rates keyed by FlyWire ID."""
 
 
 class BodyBackend(Protocol):

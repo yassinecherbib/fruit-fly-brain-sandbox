@@ -37,7 +37,7 @@ The FlyGym body contains a non-colliding dark mocap sphere as a visual threat. I
 
 Uniform temperature above 25 °C drives VP2; below 25 °C drives VP3. Temperature is not a direct motor, body, or physics input.
 
-## Brian2 model
+## Shared Brian2/PyGeNN recurrence
 
 `PersistentBrian2Brain` creates a persistent Brian2 network once per worker and advances it in control windows. Its LIF equations are:
 
@@ -46,7 +46,21 @@ dv/dt = (v0 - v + g) / membrane_time_constant
 dg/dt = -g / synaptic_time_constant
 ```
 
-Current defaults are 0.1 ms Brian2 timestep, 20 ms membrane constant, 5 ms conductance constant, 2.2 ms refractory period, 1.8 ms synaptic delay, -52 mV reset/rest, -45 mV threshold, signed weight `0.275 mV × synapse_count`, sensory input up to 150 Hz, and 2 Hz background input. Brian2's Cython target is the preferred compiled CPU backend; NumPy is portable fallback. CUDA is intentionally disabled by policy.
+Current defaults are 0.1 ms timestep, 20 ms membrane constant, 5 ms conductance constant, 2.2 ms (22-step) refractory period, 1.8 ms (18-step) recurrent delay, -52 mV reset/rest, -45 mV threshold, signed weight `0.275 mV × synapse_count`, sensory input up to 150 Hz, and 2 Hz background input. Input arriving during refractory is discarded. State comparisons use the explicitly hashed post-integration/pre-synaptic-delivery phase and float64 precision.
+
+`exact_recurrence.py` is the shared parameter manifest. Reduced local work uses Brian2 Cython/NumPy; complete GPU work uses `PersistentGeNNBrain`. `config/genn_equivalence_report.json` covers rest/decay, forced threshold, excitation/inhibition, exact delay/refractory behavior, refractory discard, lesions, consecutive recording windows, and a deterministic 500-neuron/one-second circuit. Exact scientific identity is the multiset of `(integer timestep, FlyWire ID)` pairs plus boundary state within `1e-9 mV`.
+
+## Complete graph and embodied loop
+
+The complete NPZ contains all 138,639 v783 neurons and 15,091,983 weighted directed edges plus compact weights for 79 neuropils. It is not committed to Git. Production advances the real closed loop in 50 ms windows:
+
+```text
+FlyGym bilateral camera → feature extraction → evidence encoder
+→ complete float64 GeNN brain → DNp09/DNa02 decoder
+→ FlyGym hybrid VNC/leg-pattern proxy + MuJoCo → lossless recorder
+```
+
+Both neural and physics timesteps remain 0.1 ms (500 each per window). Timed environment patches change temperature, odor, or the configured threat deterministically. Qualification records camera content hashes/references, environment/sensory state, spikes, output rates, neuropil proxies, motor/body state, contacts, gait, resource use, and provenance. No synthetic camera or kinematic body is accepted by the production constructor.
 
 ## Motor bridge
 

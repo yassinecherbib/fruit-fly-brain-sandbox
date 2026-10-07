@@ -1,0 +1,8 @@
+{
+  "profile": "scientific-dashboard",
+  "sourceRoots": ["src/flybrain/static"],
+  "locale": "en",
+  "ownership": {
+    "Select/Listbox": "native"
+  }
+}

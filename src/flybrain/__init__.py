@@ -11,8 +11,12 @@ from .contracts import (
     SpikeEvent,
     StimulusSettings,
     TelemetryFrame,
+    NeuralOutput,
+    VisualField,
 )
-from .adapters import DescendingDecoder, SensoryEncoder
+from .adapters import DescendingDecoder, SensoryEncoder, PopulationDecoder
+from .backends import NeuralEncoder, MotorBackend, SensorFrontend, ReducedFAFBBrain, FullFAFBBrain, GaitProxyMotorBackend, VNCMotorBackend
+from .malecns import MaleCNSBrain
 from .activity import RegionActivityAggregator
 from .circuit import CircuitDefinition
 from .evidence import EvidenceRegistry
@@ -37,4 +41,8 @@ __all__ = [
     "BrainBackend",
     "BodyBackend",
     "ClosedLoopController",
+    "NeuralOutput", "VisualField", "PopulationDecoder", "NeuralEncoder", "MotorBackend", "SensorFrontend",
+    "ReducedFAFBBrain", "FullFAFBBrain", "GaitProxyMotorBackend",
+    "MaleCNSBrain",
+    "VNCMotorBackend",
 ]

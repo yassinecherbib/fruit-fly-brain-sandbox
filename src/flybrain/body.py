@@ -140,6 +140,11 @@ class FlyGymVNCProxy:
             tuple[int, int, int, int],
             tuple[np.ndarray, np.ndarray, np.ndarray],
         ] = {}
+        self._view_geom_ids = tuple(
+            index for index in range(simulation.mj_model.ngeom)
+            if (mj.mj_id2name(simulation.mj_model, mj.mjtObj.mjOBJ_GEOM, index) or "").startswith(fly.name + "/")
+            and int(simulation.mj_model.geom_type[index]) == int(mj.mjtGeom.mjGEOM_MESH)
+        )
 
     @property
     def vision_render_shape(self) -> tuple[int, int]:
@@ -161,8 +166,9 @@ class FlyGymVNCProxy:
         position = self._position()
         delta = position[:2] - self._last_position[:2]
         speed = float(np.linalg.norm(delta) / elapsed_s) if elapsed_s > 0 else 0.0
-        if np.linalg.norm(delta) > 1e-6:
-            self._heading = atan2(float(delta[1]), float(delta[0]))
+        # Antennae and cameras follow thorax yaw, including while standing.
+        w, x, y, z = self._sim.get_body_rotations(self._fly.name)[self._thorax_idx]
+        self._heading = atan2(float(2*(w*z+x*y)), float(1-2*(y*y+z*z)))
         self._last_position = position.copy()
         return BodyTelemetry(
             x_mm=float(position[0]),
@@ -171,7 +177,26 @@ class FlyGymVNCProxy:
             heading_rad=self._heading,
             speed_mm_s=speed,
             controller=self.label,
+            geometry_poses=tuple(
+                tuple(float(value) for value in (*self._sim.mj_data.geom_xpos[index], *self._sim.mj_data.geom_xmat[index]))
+                for index in self._view_geom_ids
+            ),
         )
+
+    def view_model(self) -> dict:
+        """Pinned visual meshes; no dynamics or motor policy is exported."""
+        model = self._sim.mj_model
+        meshes = {}
+        geoms = []
+        for index in self._view_geom_ids:
+            mesh_id = int(model.geom_dataid[index])
+            key = str(mesh_id)
+            if key not in meshes:
+                va, vn = int(model.mesh_vertadr[mesh_id]), int(model.mesh_vertnum[mesh_id])
+                fa, fn = int(model.mesh_faceadr[mesh_id]), int(model.mesh_facenum[mesh_id])
+                meshes[key] = {"vertices": np.round(model.mesh_vert[va:va+vn], 6).tolist(), "faces": model.mesh_face[fa:fa+fn].tolist()}
+            geoms.append({"mesh": key, "name": self._mj.mj_id2name(model, self._mj.mjtObj.mjOBJ_GEOM, index), "color": model.geom_rgba[index].tolist()})
+        return {"version": "flygym-2.1-mujoco-geometry-v1", "units": "mm", "meshes": meshes, "geoms": geoms, "initial_body": self.telemetry().__dict__}
 
     def step(self, command: MotorCommand, window_s: float) -> BodyTelemetry:
         if not command.brain_connected:

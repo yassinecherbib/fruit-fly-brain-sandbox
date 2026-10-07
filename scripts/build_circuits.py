@@ -5,12 +5,15 @@ import gzip
 import json
 from collections import defaultdict
 from pathlib import Path
+import sys
 
 import numpy as np
 import pandas as pd
 
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+from flybrain.transmitters import transmitter_effect
 SIZES = (500, 1000, 2000, 5000)
 SIGN_BY_NT = {
     "ACH": 1,
@@ -148,6 +151,7 @@ def region_weights(raw: pd.DataFrame, selected: set[int]) -> dict[str, dict[str,
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--sizes", nargs="+", type=int, default=list(SIZES))
+    parser.add_argument("--unknown-nt-policy", choices=("error", "legacy_zero", "excitatory", "inhibitory"), default="error")
     args = parser.parse_args()
     sizes = tuple(sorted(set(args.sizes)))
     if not sizes or sizes[-1] > 5000 or sizes[0] < 1:
@@ -234,6 +238,7 @@ def main() -> int:
             & edges["post_root_id"].isin(selected)
         ].sort_values(["pre_root_id", "post_root_id"], kind="stable")
         nt_types = [transmitter.get(int(value), "UNKNOWN") for value in subset["pre_root_id"]]
+        effects = [transmitter_effect(value, unknown_policy=args.unknown_nt_policy) for value in nt_types]
         payload = {
             "schema_version": "1.0",
             "circuit_version": f"fafb-v783-{size}",
@@ -243,7 +248,7 @@ def main() -> int:
                 "pre": [index[int(value)] for value in subset["pre_root_id"]],
                 "post": [index[int(value)] for value in subset["post_root_id"]],
                 "syn_count": [int(value) for value in subset["syn_count"]],
-                "sign": [SIGN_BY_NT.get(value.upper(), 0) for value in nt_types],
+                "sign": [value.sign for value in effects],
                 "nt_type": nt_types,
             },
             "region_weights": region_weights(raw, selected),
@@ -260,6 +265,10 @@ def main() -> int:
                 "minimum_synapses": 5,
                 "neuron_count": size,
                 "edge_count": len(subset),
+                "transmitter_policy": {"unknown": args.unknown_nt_policy, "receptor_specific": False,
+                    "modulatory": "legacy excitatory approximation; modulation is not simulated",
+                    "category_edge_counts": {category: sum(value.category == category for value in effects)
+                        for category in ("excitatory", "inhibitory", "modulatory_uncertain", "unknown")}},
                 **selection_stats,
             },
         }

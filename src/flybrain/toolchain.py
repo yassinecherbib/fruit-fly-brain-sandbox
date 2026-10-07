@@ -4,6 +4,7 @@ import json
 import os
 import shutil
 import subprocess
+import tempfile
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -60,11 +61,41 @@ def _load_environment(script: Path) -> bool:
     )
     if result.returncode != 0:
         return False
+    captured: dict[str, str] = {}
     for line in result.stdout.splitlines():
         key, separator, value = line.partition("=")
         if separator and key:
-            os.environ[key] = value
+            if key.casefold() == "path":
+                key = "PATH"
+                if key in captured and "\\VC\\Tools\\" not in value:
+                    continue
+            elif key.casefold() == "include":
+                key = "INCLUDE"
+            captured[key] = value
+    # Python can inherit both ``Path`` and ``PATH`` on Windows. MSBuild copies
+    # the environment into a case-insensitive dictionary and aborts on that
+    # duplicate, so canonicalise the variables supplied by vcvars first.
+    for existing in tuple(os.environ):
+        if existing.casefold() in {"path", "include"} and existing not in {"PATH", "INCLUDE"}:
+            del os.environ[existing]
+    os.environ.update(captured)
     return bool(shutil.which("cl.exe") and _has_io_header())
+
+
+def _canonicalise_windows_environment() -> None:
+    path_values = [value for key, value in os.environ.items() if key.casefold() == "path"]
+    include_values = [value for key, value in os.environ.items() if key.casefold() == "include"]
+    preferred_path = next((value for value in path_values if "\\VC\\Tools\\" in value), None)
+    preferred_path = preferred_path or (path_values[-1] if path_values else "")
+    preferred_include = next((value for value in include_values if "\\VC\\Tools\\" in value), None)
+    preferred_include = preferred_include or (include_values[-1] if include_values else "")
+    for existing in tuple(os.environ):
+        if existing.casefold() in {"path", "include"}:
+            del os.environ[existing]
+    if preferred_path:
+        os.environ["PATH"] = preferred_path
+    if preferred_include:
+        os.environ["INCLUDE"] = preferred_include
 
 
 @lru_cache(maxsize=1)
@@ -77,6 +108,7 @@ def ensure_msvc_environment() -> dict[str, Any]:
             if _load_environment(script):
                 loaded = True
                 break
+    _canonicalise_windows_environment()
     compiler = shutil.which("cl.exe")
     io_header = _has_io_header()
     verified = bool(compiler and io_header)
@@ -87,3 +119,12 @@ def ensure_msvc_environment() -> dict[str, Any]:
         "environment_loaded": loaded,
         "status": "available" if verified else "not available",
     }
+
+
+def configure_brian2_cache(prefs: Any) -> Path:
+    """Use a process-scoped Cython cache so a killed run cannot block restart."""
+
+    cache = Path(tempfile.gettempdir()) / "flybrain-brian2-cache" / str(os.getpid())
+    cache.mkdir(parents=True, exist_ok=True)
+    prefs.codegen.runtime.cython.cache_dir = str(cache)
+    return cache

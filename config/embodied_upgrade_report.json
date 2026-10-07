@@ -1,0 +1,229 @@
+{
+  "schema_version": "1.0",
+  "validated_utc": "2026-10-04T22:14:12.658478+00:00",
+  "scope": "Incremental embodied upgrade with measured integration checks; scientific qualifications remain explicit research work.",
+  "existing_uncommitted_work_preserved": true,
+  "commit_or_upload_created": false,
+  "automated_tests": {
+    "command": ".venv/Scripts/python.exe -m pytest -o addopts='' -q",
+    "passed": 55,
+    "skipped": 1,
+    "warnings": 2,
+    "wall_seconds": 182.63,
+    "warning_details": [
+      "Starlette TestClient httpx deprecation",
+      "Pytest cache write permission denied; test execution passed"
+    ]
+  },
+  "checks": {
+    "python_compileall": "passed",
+    "git_diff_check": "passed using repository configuration; disabling CRLF normalization exposes carriage-return whitespace in the pre-existing modified notebook, which was preserved",
+    "browser_ui_verification": "not performed"
+  },
+  "code_hashes": {
+    "adapters.py": "ab1535abcd4679a747080d2064c735543af950f9c144f4d803b9ebab4ee38fc7",
+    "backends.py": "bc91b5311ac84cb2c6138f86a1308f7d7776ec3014b600d0c33f09ee25b10caf",
+    "brain.py": "03a9571afff672ddeb2e7ef0fae82e30403bd59dc2694d151756e4c52c26d5fe",
+    "sensors.py": "f0344fd8d56693048d8d4e5636f39489a03dc2e1a199e52eafdfa93b8272f8a5",
+    "runtime.py": "2605c750d25457e036d5d82ac8976cda02a98d4c71fbe909e80cc2071891a795",
+    "body.py": "d9442388f6a16b08242026c193c8cdf65fef2229d12879eaefba4dd40caa9495",
+    "recording.py": "cb93006510d5811d2ba17bc51f28e34bdd1abbab522c9d4e4e7891c5c4b8e32f",
+    "contracts.py": "400a0eeecc09d1eff2785fefa053619cb7badb7378559997265bb91031cec522",
+    "worker_lease.py": "40283adc227e5f5c06cf577ea3095626f5e9d0570143cc97cc83fc7087d0102a"
+  },
+  "additional_implementation_hashes": {
+    "src/flybrain/experiments.py": "58f1f6a453cdeb53f5d73d21d6c7364d8ce4a1d1a60d0c619a1bff85664fd8fb",
+    "src/flybrain/malecns.py": "24fa9c215ff22946f66a4ddb266a7bf67f9bc392760ac10596a926e80fc179a4",
+    "src/flybrain/transmitters.py": "efca0662e731e1737f55fd736b593659987cad7990e6e41b79692db3c4f62463",
+    "src/flybrain/static/app.js": "f13cb342ea814956042f46033f5803c2ee38e6f48c9140b29637d5072070e7e5",
+    "src/flybrain/static/index.html": "e1eb10fef349b38e506af17016aedab996a53af8c8d5d44bb020578c860ed6ae",
+    "scripts/run_causal_controls.py": "d2bd36a92f2124f563068fbdb374c0ab46746a780244f29116b3ae41e6e30006",
+    "scripts/run_scientific_episode.py": "ea20eae5086fff4fec3013e684311d9639ccefce23ac93f54389f1db34cb6107",
+    "scripts/benchmark_brain_models.py": "61b38e48edbc47b299542379d80beb95fc0c7443bb2c55b076fd5acc908789e4",
+    "tests/test_upgrade.py": "e71b68beb4dfc1f3f4032e74d665c456950f528e879bed88298a3113b9a58cdb"
+  },
+  "native_reduced_integration": {
+    "condition": "intact",
+    "distance_mm": 0.07635565870067691,
+    "success": false,
+    "success_distance_mm": 1,
+    "output_spikes": 0,
+    "simulated_seconds": 0.15,
+    "wall_seconds": 12.671785700018518,
+    "peak_memory_gb": 0.8982276916503906,
+    "body_controller": "FlyGym hybrid VNC/leg-pattern proxy",
+    "encoder_version": "spatial-bilateral-v2",
+    "decoder_version": "population-ema-v2",
+    "motor_timescale_s": 0.15,
+    "frames_recorded": 3,
+    "production_qualified": false,
+    "finite_physics": true,
+    "minimum_contact_distance": -0.0018493645604502618,
+    "frames_written": 3,
+    "spikes_written": 1172,
+    "scope": "short reduced native integration check; not gait, behavioral or real-time qualification"
+  },
+  "native_complete_integration": {
+    "report_path": "runs/upgrade-full-fafb-smoke/run-manifest.json",
+    "graph_neurons": 138639,
+    "graph_edges": 15091983,
+    "artifact_sha256": "cc57707c88bfdb7471d23f0ec6fce1ba32d58b38090931469fbbd072b7413947",
+    "artifact_and_pinned_sources_verified": true,
+    "status": "completed",
+    "performance": {
+      "condition": "intact",
+      "distance_mm": 0.08281737661706252,
+      "success": false,
+      "success_distance_mm": 1,
+      "output_spikes": 7,
+      "simulated_seconds": 0.1,
+      "wall_seconds": 100.32692989998031,
+      "peak_memory_gb": 1.5686607360839844,
+      "body_controller": "FlyGym hybrid VNC/leg-pattern proxy",
+      "encoder_version": "spatial-bilateral-v2",
+      "decoder_version": "population-ema-v2",
+      "motor_timescale_s": 0.15,
+      "frames_recorded": 2,
+      "production_qualified": false,
+      "finite_physics": true,
+      "minimum_contact_distance": -0.0018493645604502618
+    },
+    "spikes_written": 67085,
+    "scope": "100 ms, two consecutive windows; setup and graph-loading peak allocations excluded from episode timings/RSS; not behavior or real-time qualification"
+  },
+  "genn_reference_equivalence": {
+    "report_path": "runs/upgrade-genn-equivalence.json",
+    "case_count": 8,
+    "passed": true,
+    "maximum_boundary_state_error_mV": 1.261923898709938e-11,
+    "scope": "Historical recurrence only; new encoder/background/lesion policies are not claimed equivalent"
+  },
+  "fixed_input_backend_comparison": {
+    "schema_version": "1.0",
+    "scope": "neural-only trial including setup/compilation/readout; not production speed qualification",
+    "circuit_sha256": "590d537a793a272a4ab426ed75088de146e49bb53f735f389c2831f17b40a789",
+    "recurrence_hash": "65fe5254d92daa4bcca152e655012d237f48e0b63322eb9bb253b92d117ce90f",
+    "stimulus_seed": 23,
+    "schedule_hash": "34eb0231e04fb9b83b84b7ed5360873df09ec693ab6c16595892cdf049acfdbd",
+    "simulated_seconds_per_trial": 0.05,
+    "results": [
+      {
+        "backend": "brian2_numpy",
+        "trial": 0,
+        "wall_seconds_including_setup": 3.428870699950494,
+        "spikes": 669,
+        "spikes_exact": true,
+        "maximum_boundary_state_error_mV": 0.0,
+        "passed": true
+      },
+      {
+        "backend": "brian2_numpy",
+        "trial": 1,
+        "wall_seconds_including_setup": 0.09755380009301007,
+        "spikes": 669,
+        "spikes_exact": true,
+        "maximum_boundary_state_error_mV": 0.0,
+        "passed": true
+      },
+      {
+        "backend": "brian2_numpy",
+        "trial": 2,
+        "wall_seconds_including_setup": 0.09840000001713634,
+        "spikes": 669,
+        "spikes_exact": true,
+        "maximum_boundary_state_error_mV": 0.0,
+        "passed": true
+      },
+      {
+        "backend": "brian2_cython",
+        "trial": 0,
+        "wall_seconds_including_setup": 94.50583979999647,
+        "spikes": 669,
+        "spikes_exact": true,
+        "maximum_boundary_state_error_mV": 0.0,
+        "passed": true
+      },
+      {
+        "backend": "brian2_cython",
+        "trial": 1,
+        "wall_seconds_including_setup": 0.14966860006097704,
+        "spikes": 669,
+        "spikes_exact": true,
+        "maximum_boundary_state_error_mV": 0.0,
+        "passed": true
+      },
+      {
+        "backend": "brian2_cython",
+        "trial": 2,
+        "wall_seconds_including_setup": 0.1487944999244064,
+        "spikes": 669,
+        "spikes_exact": true,
+        "maximum_boundary_state_error_mV": 0.0,
+        "passed": true
+      },
+      {
+        "backend": "genn_cpu",
+        "trial": 0,
+        "wall_seconds_including_setup": 7.319984000059776,
+        "spikes": 669,
+        "spikes_exact": true,
+        "maximum_boundary_state_error_mV": 1.0231815394945443e-12,
+        "passed": true
+      },
+      {
+        "backend": "genn_cpu",
+        "trial": 1,
+        "wall_seconds_including_setup": 2.205499100033194,
+        "spikes": 669,
+        "spikes_exact": true,
+        "maximum_boundary_state_error_mV": 1.0231815394945443e-12,
+        "passed": true
+      },
+      {
+        "backend": "genn_cpu",
+        "trial": 2,
+        "wall_seconds_including_setup": 2.900017000036314,
+        "spikes": 669,
+        "spikes_exact": true,
+        "maximum_boundary_state_error_mV": 1.0231815394945443e-12,
+        "passed": true
+      }
+    ],
+    "passed": true,
+    "summary": {
+      "brian2_numpy": {
+        "mean_wall_s": 1.2082748333535467,
+        "std_wall_s": 1.5701984335478458,
+        "p95_wall_s": 3.0958236299571578
+      },
+      "brian2_cython": {
+        "mean_wall_s": 31.60143429999395,
+        "std_wall_s": 44.48013169699158,
+        "p95_wall_s": 85.07022268000291
+      },
+      "genn_cpu": {
+        "mean_wall_s": 4.141833366709761,
+        "std_wall_s": 2.2651077773553454,
+        "p95_wall_s": 6.87798730005743
+      }
+    }
+  },
+  "regressions_fixed": [
+    "episode failure cleanup and recorder draining",
+    "MaleCNS recording namespace",
+    "qualification binding to actual inputs and code",
+    "full FAFB artifact/source authentication",
+    "stale population filter after disconnect",
+    "compact NumPy telemetry JSON serialization",
+    "floating-point extra control window and partial science duration"
+  ],
+  "remaining_research": [
+    "30-trial paired physical control matrix with predefined behavior criterion",
+    "verified anatomical retinal-column mapping or flyvis dynamics",
+    "physiological endogenous activity",
+    "full GPU and five-minute embodied qualification",
+    "full MaleCNS execution; artifacts absent locally",
+    "validated VNC-to-muscle coupling"
+  ],
+  "production_qualified": false
+}

@@ -13,6 +13,7 @@ import sys
 import time
 import urllib.request
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -60,6 +61,9 @@ EQUATION_CONSTANTS = {
     "refractory_steps": REFRACTORY_STEPS,
     "recurrent_delay_ms": RECURRENT_DELAY_STEPS * DT_MS,
     "recurrent_delay_steps": RECURRENT_DELAY_STEPS,
+    "refractory_input_policy": "discard",
+    "boundary_state_phase": "post_integration_pre_synaptic_delivery",
+    "precision": "float64",
 }
 
 
@@ -279,22 +283,69 @@ def load_graph(repo: Path) -> Graph:
         neuron_ids = np.asarray([int(row[field]) for row in rows], dtype=np.int64)
     if len(neuron_ids) != NEURON_COUNT:
         raise RuntimeError(f"expected {NEURON_COUNT} neurons, found {len(neuron_ids)}")
-    table = pq.read_table(repo / "data" / "2025_Connectivity_783.parquet", columns=["pre_root_id", "post_root_id", "syn_count", "nt_type"])
-    pre_raw = np.asarray(table["pre_root_id"], dtype=np.int64)
-    post_raw = np.asarray(table["post_root_id"], dtype=np.int64)
-    counts = np.asarray(table["syn_count"], dtype=np.int64)
-    types = np.asarray(table["nt_type"])
-    keep = counts >= 5
-    pre_raw, post_raw, counts, types = pre_raw[keep], post_raw[keep], counts[keep], types[keep]
+    connectivity = repo / "data" / "2025_Connectivity_783.parquet"
+    fields = set(pq.read_schema(connectivity).names)
+    indexed_fields = {"Presynaptic_Index", "Postsynaptic_Index", "Connectivity", "Excitatory"}
+    if indexed_fields.issubset(fields):
+        # Published v783 rows are already aggregated. Keep all edges, including
+        # weak ones, and preserve the signed -1/0/+1 transmitter approximation.
+        table = pq.read_table(connectivity, columns=sorted(indexed_fields))
+        pre = np.asarray(table["Presynaptic_Index"], dtype=np.int32)
+        post = np.asarray(table["Postsynaptic_Index"], dtype=np.int32)
+        counts = np.asarray(table["Connectivity"], dtype=np.int64)
+        signs = np.asarray(table["Excitatory"], dtype=np.int8)
+        if len(pre) != EDGE_COUNT:
+            raise RuntimeError(f"expected {EDGE_COUNT} aggregated edges, found {len(pre)}")
+        if pre.min() < 0 or post.min() < 0 or pre.max() >= len(neuron_ids) or post.max() >= len(neuron_ids):
+            raise RuntimeError("connectivity index outside completeness registry")
+        if set(np.unique(signs)) - {-1, 0, 1}:
+            raise RuntimeError("connectivity has unsupported signs")
+        return Graph(neuron_ids, pre, post, counts.astype(np.float64) * signs * SYNAPSE_WEIGHT_MV)
+    legacy_fields = {"pre_root_id", "post_root_id", "syn_count", "nt_type"}
+    published_fields = {
+        "Presynaptic_ID",
+        "Postsynaptic_ID",
+        "Connectivity",
+        "Excitatory",
+    }
+    if legacy_fields.issubset(fields):
+        table = pq.read_table(connectivity, columns=sorted(legacy_fields))
+        pre_raw = np.asarray(table["pre_root_id"], dtype=np.int64)
+        post_raw = np.asarray(table["post_root_id"], dtype=np.int64)
+        counts = np.asarray(table["syn_count"], dtype=np.int64)
+        raw_signs = np.asarray(
+            [
+                1
+                if str(value).upper() in {"ACH", "DA", "OCT", "SER"}
+                else -1
+                if str(value).upper() in {"GABA", "GLUT"}
+                else 0
+                for value in np.asarray(table["nt_type"])
+            ],
+            dtype=np.int8,
+        )
+    elif published_fields.issubset(fields):
+        table = pq.read_table(connectivity, columns=sorted(published_fields))
+        pre_raw = np.asarray(table["Presynaptic_ID"], dtype=np.int64)
+        post_raw = np.asarray(table["Postsynaptic_ID"], dtype=np.int64)
+        counts = np.asarray(table["Connectivity"], dtype=np.int64)
+        raw_signs = np.asarray(table["Excitatory"], dtype=np.int8)
+    else:
+        raise RuntimeError(
+            "unsupported connectivity schema; expected either legacy root-ID "
+            "columns or the published Presynaptic_ID/Postsynaptic_ID columns"
+        )
+    keep = counts > 0
+    pre_raw, post_raw, counts, raw_signs = pre_raw[keep], post_raw[keep], counts[keep], raw_signs[keep]
     order = np.lexsort((post_raw, pre_raw))
-    pre_raw, post_raw, counts, types = pre_raw[order], post_raw[order], counts[order], types[order]
+    pre_raw, post_raw, counts, raw_signs = pre_raw[order], post_raw[order], counts[order], raw_signs[order]
     first = np.empty(len(pre_raw), dtype=bool)
     first[0] = True
     first[1:] = (pre_raw[1:] != pre_raw[:-1]) | (post_raw[1:] != post_raw[:-1])
     starts = np.flatnonzero(first)
     pre_ids, post_ids = pre_raw[starts], post_raw[starts]
     syn_counts = np.add.reduceat(counts, starts)
-    signs = np.asarray([1 if str(value).upper() in {"ACH", "DA", "OCT", "SER"} else -1 if str(value).upper() in {"GABA", "GLUT"} else 0 for value in types[starts]], dtype=np.int8)
+    signs = raw_signs[starts]
     index = {int(value): i for i, value in enumerate(neuron_ids)}
     if any(int(value) not in index for value in np.concatenate((pre_ids, post_ids))):
         raise RuntimeError("connectivity contains neuron IDs absent from completeness artifact")
@@ -487,8 +538,6 @@ def _run_stage(name: str, graph: Graph, windows: np.ndarray, workdir: Path, *, p
     sim_s = time.perf_counter() - sim_started
     spike_times = np.concatenate(spike_times_parts) if spike_times_parts else np.asarray([], dtype=np.float64)
     spike_ids = np.concatenate(spike_ids_parts) if spike_ids_parts else np.asarray([], dtype=np.int64)
-    if record:
-        spike_times, spike_ids = _pull_spikes(model, neurons)
     model.unload()
     total_s = time.perf_counter() - started
     measurement: dict[str, Any] = {"status": "pass", "setup_s": setup_s, "build_s": build_s, "sim_s": sim_s, "total_s": total_s, "simulated_s": len(windows) * CONTROL_WINDOW_S, "realtime_ratio": len(windows) * CONTROL_WINDOW_S / max(sim_s, 1e-12), "precision": precision, "decoded_windows": len(decoded)}
@@ -497,7 +546,8 @@ def _run_stage(name: str, graph: Graph, windows: np.ndarray, workdir: Path, *, p
         import pyarrow.parquet as pq
 
         path = workdir / "exact-recurrence-spikes.parquet"
-        pq.write_table(pa.table({"time_s": spike_times, "neuron_index": spike_ids}), path, compression="zstd")
+        flywire_ids = [str(int(graph.neuron_ids[index])) for index in spike_ids]
+        pq.write_table(pa.table({"time_s": spike_times, "neuron_index": spike_ids, "flywire_id": flywire_ids}), path, compression="zstd")
         measurement.update({"spikes": int(len(spike_ids)), "cumulative_spike_counter": int(last_counter), "active_neurons": int(len(np.unique(spike_ids))), "parquet_bytes": path.stat().st_size, "compressed_bytes_per_spike": path.stat().st_size / len(spike_ids) if len(spike_ids) else 0.0})
         measurement["spike_path"] = str(path)
     measurement["projection"] = projection(measurement, spike_bytes=measurement.get("parquet_bytes"))
@@ -521,8 +571,12 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="FAFB v783 PyGeNN exact Brian2 recurrence probe")
     parser.add_argument("--workdir", type=Path, default=Path("/kaggle/working/flybrain-exact-recurrence"))
     parser.add_argument("--skip-install", action="store_true")
+    parser.add_argument("--duration-s", type=int, choices=(10, 60, 300), default=10)
+    parser.add_argument("--seed", type=int, default=783)
+    parser.add_argument("--request-manifest", type=Path)
     args = parser.parse_args()
     args.workdir.mkdir(parents=True, exist_ok=True)
+    started_at_utc = datetime.now(timezone.utc).isoformat()
     started = time.perf_counter()
     stages: dict[str, dict[str, Any]] = {}
     limitations = [
@@ -536,10 +590,20 @@ def main() -> int:
             install_pygenn()
         repo = prepare_upstream(args.workdir)
         graph = load_graph(repo)
-        baseline = make_drive_windows(783, BASELINE_RATE_HZ)
-        stress = make_drive_windows(150_783, 150.0)
+        request_manifest: dict[str, Any] | None = None
+        if args.request_manifest:
+            request_manifest = json.loads(args.request_manifest.read_text(encoding="utf-8"))
+            scientific = request_manifest.get("scientific", {})
+            if int(scientific.get("duration_s", -1)) != args.duration_s or int(scientific.get("seed", -1)) != args.seed:
+                raise RuntimeError("request manifest duration/seed do not match notebook arguments")
+            if scientific.get("recurrence_hash") != exact_recurrence_hash():
+                raise RuntimeError("request manifest recurrence hash does not match this probe")
+        baseline = make_drive_windows(args.seed, BASELINE_RATE_HZ, args.duration_s)
+        diagnostic_seconds = min(10.0, float(args.duration_s))
+        diagnostic = make_drive_windows(args.seed, BASELINE_RATE_HZ, diagnostic_seconds)
+        stress = make_drive_windows(args.seed + 150_000, 150.0, diagnostic_seconds)
         stages["exact_neural_predetermined"] = _run_stage("exact_neural_predetermined", graph, baseline, args.workdir)
-        float32_comparison: dict[str, Any] = _run_stage("float32_comparison", graph, baseline, args.workdir, precision="float")
+        float32_comparison: dict[str, Any] = _run_stage("float32_comparison", graph, diagnostic, args.workdir, precision="float")
         stages["exact_neural_stress_150hz"] = _run_stage("exact_neural_stress_150hz", graph, stress, args.workdir)
         stages["recorded_lossless"] = _run_stage("recorded_lossless", graph, baseline, args.workdir, record=True)
         stages["embodied_senses_decode"] = _run_stage("embodied_senses_decode", graph, baseline, args.workdir, record=True, decode=True)
@@ -565,11 +629,28 @@ def main() -> int:
             "gates": gates,
             "limitations": limitations,
             "probe_wall_seconds": time.perf_counter() - started,
+            "requested_duration_s": args.duration_s,
+            "seed": args.seed,
+            "request_hash": request_manifest.get("request_hash") if request_manifest else None,
+            "job_id": request_manifest.get("scientific", {}).get("job_id") if request_manifest else None,
+            "nonce": request_manifest.get("scientific", {}).get("nonce") if request_manifest else None,
         }
     except Exception as exc:
         stages["probe"] = {"status": "blocked", "failure_reason": str(exc), "applicable": True}
         gates = gate_results(stages, precision_viable=False)
         report = {"schema_version": "2.0", "purpose": "FAFB v783 exact recurrence probe", "float_precision": "double", "equation_constants": EQUATION_CONSTANTS, "exact_recurrence_hash": exact_recurrence_hash(), "graph": {"neurons": NEURON_COUNT, "aggregated_directed_edges": EDGE_COUNT, "sha256": FILES}, "sensory_populations": {"sensory_neuron_count": SENSORY_NEURON_COUNT}, "stages": stages, "gates": gates, "limitations": [f"Probe blocked before all stages completed: {exc}"], "probe_wall_seconds": time.perf_counter() - started}
+    report["result"] = (
+        "pass"
+        if report.get("gates", {}).get("proceed_to_embodied_benchmark") is True
+        else "fail"
+    )
+    report["started_at_utc"] = started_at_utc
+    report["completed_at_utc"] = datetime.now(timezone.utc).isoformat()
+    spike_path = args.workdir / "exact-recurrence-spikes.parquet"
+    if spike_path.exists():
+        report["artifacts"] = {
+            "spikes_sha256": sha256(spike_path)
+        }
     report_path = args.workdir / "exact-recurrence-report.json"
     report_path.write_text(json.dumps(report, indent=2, default=str) + "\n", encoding="utf-8")
     write_timing_csv(args.workdir / "exact-recurrence-timings.csv", stages)

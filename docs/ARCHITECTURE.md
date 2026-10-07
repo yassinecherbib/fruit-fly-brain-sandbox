@@ -9,7 +9,7 @@ flowchart LR
     Browser[Browser dashboard\nstatic HTML/CSS/JS] -->|HTTP + WebSocket\nloopback only| API[FastAPI / Uvicorn]
     API --> Caps[Capability report\nbenchmarks + toolchain + memory]
     API --> Live[Spawned live worker]
-    API --> Offline[Spawned offline worker]
+    API --> Offline[Durable offline job manager]
     Live --> Body[FlyGym + MuJoCo\nbody, cameras, physics]
     Body --> Features[Normalized sensory frame]
     Features --> Encode[SensoryEncoder]
@@ -18,7 +18,14 @@ flowchart LR
     Decode --> Body
     Live --> Record[Bounded RunRecorder]
     Record --> Files[(Data-root run folder\nParquet + manifests)]
-    Offline --> Full[Shiu complete-v783 model\nBrian2 NumPy]
+    Offline --> LocalFull[Historical complete-v783\nBrian2 NumPy smoke]
+    Offline --> Remote[Submit once / resume polling\nKaggle or persistent GPU]
+    Remote --> GeNN[Complete double-precision PyGeNN\n138,639 neurons]
+    GeNN --> RealLoop[Real camera + encoder + decoder\nFlyGym/MuJoCo at 0.1 ms]
+    RealLoop --> Validate[Identity, hashes, counters,\nphysics and causality gates]
+    Validate --> Replay[Indexed 50 ms replay frames]
+    LocalFull --> Files
+    Replay --> Files
     Full --> Files
 ```
 
@@ -30,7 +37,7 @@ flowchart LR
 
 ### API process
 
-`src/flybrain/api.py` creates the FastAPI application, mounts the static directory, enforces the loopback allow-list, validates JSON with Pydantic models, and delegates work to `RunManager` and `OfflineJobManager`. State is process memory only; restarting the server forgets active handles, although completed run files remain on disk.
+`src/flybrain/api.py` creates the FastAPI application, mounts the static directory, enforces the loopback allow-list, validates JSON with Pydantic models, and delegates work to `RunManager` and `OfflineJobManager`. Reduced live state is process-local. Offline job state is durable in `job-manifest.json`: completed/error jobs are reconstructed after restart, identified remote submissions resume polling without resubmission, and an uncertain submission transition becomes `blocked`.
 
 ### Live worker
 
@@ -58,17 +65,19 @@ sequenceDiagram
 
 The worker advances the environment clock only after the brain and body step. It checks combined parent/worker RSS after every window and terminates at the configured soft/hard memory limits. The output queue is “latest value” oriented: if the dashboard consumer is slow, an old status/telemetry message can be replaced, while scientific recording remains lossless.
 
-### Offline worker
+### Offline workers
 
-The offline worker imports the pinned `vendor/Drosophila_brain_model` source, reads the complete v783 completeness and connectivity files, forces Brian2's NumPy code generator, stimulates the first FlyWire ID in the completeness file, and runs one of the four permitted durations (5, 10, 25, or 50 ms). It filters the produced spikes to the evidence registry, computes a region summary using the reduced circuit's region weights, removes the raw upstream file, and writes an offline manifest. It never instantiates MuJoCo and cannot produce body movement.
+The historical local worker remains a neural-only 5/10/25/50 ms Brian2 NumPy smoke. Remote jobs use a canonical request manifest and one of two transports: Kaggle PyGeNN or the authenticated persistent GPU service. Submission occurs once; only status/download transport is retried. Results are rejected until nonce, request/recurrence/data/model hashes, UTC interval, graph counts, Parquet schema, timestamps, spike counters, replay rows, and artifact hashes match.
+
+`EmbodiedBatchRunner` is the shared production loop used by the persistent worker. It executes 500 neural and 500 physics steps per 50 ms window and records real camera hashes/references, environment, sensory state, integer-timestep spikes, DN rates, neuropil activity, motor commands, body state, physics diagnostics, and provenance. Test fakes are injectable only through the test constructor; `production_embodied_runner` always creates `FlyGymVNCProxy` and `CompoundEyeSensor`.
 
 ### External integrations
 
-At runtime the application integrates with the locally installed Brian2, FlyGym, MuJoCo, NumPy/Pandas/PyArrow, and the pinned Shiu model source. It does not call a hosted API, database, authentication provider, or AI/LLM service. Internet access is needed during bootstrap to download public/pinned data and source artifacts; normal dashboard operation reads the local data root.
+At runtime the local application integrates with Brian2, FlyGym, MuJoCo, NumPy/Pandas/PyArrow, the pinned Shiu source, and optionally Kaggle or an explicitly configured persistent HTTPS GPU runner. Remote credentials remain environment-only and are redacted from errors. No database, AI/LLM service, or user-account provider is used.
 
 ### Brain and circuit layer
 
-`CircuitDefinition` loads a compressed JSON circuit and validates snapshot, unique neuron IDs, edge array lengths, index ranges, and evidence-seed retention. `PersistentBrian2Brain` constructs one Brian2 network and advances it repeatedly. The network contains LIF neurons, signed weighted recurrent synapses, sensory Poisson sources, a background Poisson input, and a spike monitor. Cython requires a working MSVC/Windows SDK environment; NumPy is the portable CPU fallback.
+`CircuitDefinition` loads reduced compressed JSON or the array-backed complete NPZ and validates snapshot, unique neuron IDs, edge arrays, ranges, and evidence-seed retention. `PersistentBrian2Brain` serves the reduced CPU path; `PersistentGeNNBrain` implements the same hashed float64 recurrence for CPU parity and CUDA production. The compact complete artifact stores the full graph plus sparse neuron-to-neuropil weights without expanding millions of Python objects.
 
 ### Sensor, adapter, and body layer
 

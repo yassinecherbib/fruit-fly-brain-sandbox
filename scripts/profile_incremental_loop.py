@@ -33,7 +33,7 @@ import psutil
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from flybrain.adapters import DescendingDecoder, SensoryEncoder  # noqa: E402
+from flybrain.adapters import DescendingDecoder, LegacySensoryEncoder as SensoryEncoder  # noqa: E402
 from flybrain.body import FlyGymVNCProxy  # noqa: E402
 from flybrain.brain import PersistentBrian2Brain  # noqa: E402
 from flybrain.circuit import CircuitDefinition, circuit_path  # noqa: E402
