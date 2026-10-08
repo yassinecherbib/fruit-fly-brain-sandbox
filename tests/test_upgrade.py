@@ -354,7 +354,8 @@ def test_upgrade_qualification_is_invalidated_by_background_and_registry(tmp_pat
     (tmp_path / "config/circuits").mkdir(parents=True)
     shutil.copy(root / "config/circuits/circuit_500.json.gz", tmp_path / "config/circuits/circuit_500.json.gz")
     shutil.copy(root / "config/populations.json", tmp_path / "config/populations.json")
-    row = {"circuit_version": "fafb-v783-500", "passed": True, "encoder_version": "spatial-bilateral-v2", "decoder_version": "population-ema-v2",
+    from flybrain.adapters import SensoryEncoder
+    row = {"circuit_version": "fafb-v783-500", "passed": True, "encoder_version": SensoryEncoder.version, "decoder_version": "population-ema-v2",
         "background_policy": "exclude_outputs", "background_rate_hz": 2, "backend": "cython", "motor_timescale_s": .15,
         "control_window_ms": 50, "duration_s": 300, "realtime_ratio": 1.1, "peak_memory_gb": 1, "lost_records": 0,
         "physics_valid": True, "camera_valid": True, "output_spikes": 1,
@@ -363,6 +364,11 @@ def test_upgrade_qualification_is_invalidated_by_background_and_registry(tmp_pat
     report = {"code_hashes": upgrade_code_hashes(tmp_path), "results": [row]}
     (tmp_path / "config/embodied_upgrade_qualification.json").write_text(json.dumps(report))
     assert qualified_upgrade_circuit(tmp_path, ExperimentConfig()) == "fafb-v783-500"
+    row["encoder_version"] = "spatial-bilateral-v2"
+    (tmp_path / "config/embodied_upgrade_qualification.json").write_text(json.dumps(report))
+    assert qualified_upgrade_circuit(tmp_path, ExperimentConfig()) is None
+    row["encoder_version"] = SensoryEncoder.version
+    (tmp_path / "config/embodied_upgrade_qualification.json").write_text(json.dumps(report))
     assert qualified_upgrade_circuit(tmp_path, ExperimentConfig(background_rate_hz=1000)) is None
     (tmp_path / "config/populations.json").write_text("changed")
     assert qualified_upgrade_circuit(tmp_path, ExperimentConfig()) is None

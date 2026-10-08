@@ -141,13 +141,14 @@ class VisualField:
     motion_x: float = 0.0
     motion_y: float = 0.0
     looming: float = 0.0
+    object_contrast: float = 0.0
 
     def __post_init__(self) -> None:
         if self.side not in {"left", "right"} or self.row < 0 or self.column < 0:
             raise ValueError("visual field requires side and non-negative grid indices")
         for name in ("azimuth", "elevation", "motion_x", "motion_y"):
             _bounded(getattr(self, name), name, -1, 1)
-        for name in ("luminance", "change", "looming"):
+        for name in ("luminance", "change", "looming", "object_contrast"):
             _bounded(getattr(self, name), name, 0, 1)
 
 

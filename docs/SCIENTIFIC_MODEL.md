@@ -6,6 +6,7 @@ The runtime is pinned to the female adult fly FAFB snapshot **v783**. `config/po
 
 | Registry population | Count | Runtime role |
 | --- | ---: | --- |
+| `visual_walking` | 179 | LC9 bilateral object-contrast proxy input |
 | `visual_threat` | 104 | LC4 looming/threat input |
 | `attractive_odor` | 68 | bilateral DM1/Or42b odor input |
 | `temperature_warm` | 7 | VP2 warming input |
@@ -13,7 +14,7 @@ The runtime is pinned to the female adult fly FAFB snapshot **v783**. `config/po
 | `descending_forward` | 2 | bilateral DNp09 forward initiation |
 | `descending_steering` | 2 | bilateral DNa02 right-minus-left steering |
 
-There are 192 distinct evidence seeds. `EvidenceRegistry.validate()` rejects wrong snapshots, empty enabled populations, duplicate IDs across populations, invalid sides, and wrong counts for required populations.
+There are 371 distinct evidence seeds. `EvidenceRegistry.validate()` rejects wrong snapshots, empty enabled populations, duplicate IDs across populations, invalid sides, and wrong counts for required populations.
 
 ## Reduced circuit construction
 
@@ -28,6 +29,8 @@ The world-to-brain boundary accepts normalized `SensoryFrame` values only.
 ### Vision
 
 The FlyGym body contains a non-colliding dark mocap sphere as a visual threat. Its position is used to place the object in MuJoCo and to render bilateral raw RGB camera frames. `CompoundEyeSensor.observe_camera()` samples a 24×32 grid per eye before grayscale conversion, computes luminance, frame change, centroid motion, and dark-area expansion, and returns normalized values. Threat coordinates are not passed to the encoder.
+
+The v3 encoder additionally supplies LC9 with peak tile pixel contrast pooled by official side. This repairs the missing LC9→DNp09 walking input. The pixel-to-rate transfer is a declared, uncalibrated proxy; see [Walking repair](WALKING_REPAIR.md) for its formula and measured controls. Historical scalar runs retain their original input populations.
 
 ### Odor
 

@@ -15,7 +15,7 @@ class SensoryEncoder:
     only from concentration sampled at the two antennae.
     """
 
-    version = "spatial-bilateral-v2"
+    version = "spatial-bilateral-lc9-v3"
 
     def __init__(
         self,
@@ -36,6 +36,15 @@ class SensoryEncoder:
 
     def encode(self, frame: SensoryFrame) -> Dict[int, float]:
         drives: Dict[int, float] = {}
+        # LC9 -> DNp09 is an anatomically supported walking pathway. The
+        # transfer below is explicitly a pooled pixel-contrast proxy, not a
+        # fitted LC9 receptive field or an anatomical retinotopy assignment.
+        for neuron_id in self.populations.get("visual_walking", ()):
+            side = self.sides.get(neuron_id)
+            fields = tuple(field for field in frame.visual_fields
+                           if side not in {"left", "right"} or field.side == side)
+            contrast = max((field.object_contrast for field in fields), default=0.0)
+            drives[neuron_id] = 0.0 if frame.visual_blank else contrast * self.max_rate_hz
         looming = max(frame.looming_expansion, frame.threat_luminance)
         visual = min(1.0, 0.75 * looming + 0.20 * frame.visual_motion + 0.05 * frame.visual_luminance)
         for neuron_id in self.populations.get("visual_threat", self.populations.get("visual_input", ())):
@@ -79,6 +88,10 @@ class SensoryEncoder:
 class LegacySensoryEncoder(SensoryEncoder):
     """Historical scalar encoder retained for pre-upgrade qualification runs."""
     version = "scalar-sensory-v1"
+
+    def __init__(self, populations, *args, **kwargs):
+        # Historical qualification must retain the historical sensory inputs.
+        super().__init__({key: ids for key, ids in populations.items() if key != "visual_walking"}, *args, **kwargs)
 
     def encode(self, frame: SensoryFrame) -> Dict[int, float]:
         return super().encode(replace(frame, visual_fields=()))

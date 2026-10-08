@@ -198,6 +198,7 @@ def submit(payload: Submission, _: None = Depends(_auth)) -> Mapping[str, Any]:
         str(output),
         "--backend",
         "cuda",
+        "--scientific-upgrade",
     ]
     try:
         process = subprocess.Popen(command, cwd=ROOT, stdout=log_handle, stderr=subprocess.STDOUT)

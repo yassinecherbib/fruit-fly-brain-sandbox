@@ -149,6 +149,7 @@ def upgrade_code_hashes(root: str | Path) -> dict[str, str]:
 
 def qualified_upgrade_circuit(root: str | Path, config: ExperimentConfig) -> str | None:
     """Accept only evidence matching the upgraded model and actual code files."""
+    from .adapters import SensoryEncoder, PopulationDecoder
     root = Path(root)
     path = root / "config/embodied_upgrade_qualification.json"
     if not path.is_file():
@@ -159,7 +160,7 @@ def qualified_upgrade_circuit(root: str | Path, config: ExperimentConfig) -> str
             return None
         for row in data.get("results", []):
             if (row.get("circuit_version") == config.circuit_version and row.get("passed") is True
-                and row.get("encoder_version") == "spatial-bilateral-v2" and row.get("decoder_version") == "population-ema-v2"
+                and row.get("encoder_version") == SensoryEncoder.version and row.get("decoder_version") == PopulationDecoder.version
                 and row.get("background_policy") == config.background_policy
                 and float(row.get("background_rate_hz", -1)) == config.background_rate_hz
                 and row.get("backend") == config.backend

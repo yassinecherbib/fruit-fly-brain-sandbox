@@ -13,6 +13,17 @@ OUTPUT = ROOT / "config" / "populations.json"
 
 
 POPULATIONS = {
+    "visual_walking": {
+        "selection_query": "cell_type == LC9",
+        "role": "bilateral camera-derived object-contrast proxy input to DNp09 walking pathway",
+        "confidence": "anatomical and activation evidence; pixel-to-rate transfer is an uncalibrated proxy",
+        "predicate": lambda df: df["cell_type"].eq("LC9"),
+        "expected_count": 179,
+        "citations": [
+            "https://doi.org/10.1016/j.neuron.2020.07.032",
+            "https://github.com/flyconnectome/flywire_annotations",
+        ],
+    },
     "visual_threat": {
         "selection_query": "cell_type == LC4",
         "role": "camera-derived looming angular expansion velocity input",
@@ -136,7 +147,7 @@ def main() -> int:
 
     output = {
         "schema_version": "2.0",
-        "registry_version": "fafb-v783-evidence-2026-08-20",
+        "registry_version": "fafb-v783-evidence-2026-10-08-lc9",
         "dataset": "FAFB",
         "snapshot": "783",
         "side_policy": (

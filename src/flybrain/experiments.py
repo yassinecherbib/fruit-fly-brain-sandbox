@@ -146,7 +146,7 @@ def _run_control_episode(*, brain, body, registry, recorder, condition: str, dur
     if condition == "pathway_lesion" and not pathway_ids:
         raise ValueError("pathway lesion requires explicit neuron IDs")
     lesions = sensory_ids if condition == "sensory_lesion" else output_ids if condition == "output_lesion" else tuple(pathway_ids) if condition == "pathway_lesion" else ()
-    eye = CompoundEyeSensor()
+    eye = CompoundEyeSensor(baseline_first_camera=True)
     encoder = SensoryEncoder(registry.population_ids, registry.sides)
     decoder = PopulationDecoder(registry.population_ids, registry.sides)
     environment = EnvironmentState(stimulus)

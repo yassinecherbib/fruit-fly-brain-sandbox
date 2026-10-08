@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from flybrain.backends import ReducedFAFBBrain
+from flybrain.adapters import SensoryEncoder
 from flybrain.body import FlyGymVNCProxy
 from flybrain.circuit import CircuitDefinition
 from flybrain.contracts import StimulusSettings
@@ -38,7 +39,7 @@ def main():
         recorder = RunRecorder(args.output, run_id="upgrade-smoke", config={"runtime_policy": "scientific_unbounded", "duration_s": args.duration},
             hashes={"circuit": file_sha256(circuit_path), "populations": file_sha256(ROOT / "config/populations.json")},
             source_commits=_source_commits(dataset), registry_version=registry.version, citations=registry.citations,
-            calibration={"brain_initial_state": brain.initial_state, "encoder_version": "spatial-bilateral-v2", "decoder_version": "population-ema-v2", "motor_timescale_s": .15}, seed=23)
+            calibration={"brain_initial_state": brain.initial_state, "encoder_version": SensoryEncoder.version, "decoder_version": "population-ema-v2", "motor_timescale_s": .15}, seed=23)
         report, _ = run_control_episode(brain=brain, body=body, registry=registry, recorder=recorder,
             condition="intact", duration_s=args.duration, stimulus=StimulusSettings())
         report.update(frames_written=recorder.frames_written, spikes_written=recorder.spikes_written,

@@ -8,7 +8,7 @@ The [October embodied upgrade](docs/EMBODIED_UPGRADE.md) adds interchangeable br
 
 - Bilateral FlyGym compound-eye RGB capture, retaining a spatial grid with side, change, signed motion and localized expansion.
 - Deterministic bilateral odor-field samples and temperature drives.
-- Evidence-controlled FAFB v783 populations: LC4 (104), DM1/Or42b ORNs (68), VP2 (7), VP3 (9), DNp09 (2), and DNa02 (2).
+- Evidence-controlled FAFB v783 populations: LC9 (179), LC4 (104), DM1/Or42b ORNs (68), VP2 (7), VP3 (9), DNp09 (2), and DNa02 (2).
 - Four nested reduced circuits: 500, 1,000, 2,000, and 5,000 neurons.
 - Persistent Brian2 LIF simulation with Cython and NumPy CPU backends.
 - DNp09 forward decoding and bilateral DNa02 steering into a FlyGym hybrid VNC/leg-pattern proxy.
@@ -20,6 +20,8 @@ The [October embodied upgrade](docs/EMBODIED_UPGRADE.md) adds interchangeable br
 - Dataset/source hashes, run manifests, causality checks, timing profiles, and physics/vision validation reports.
 
 ## Current status
+
+The [LC9 walking repair](docs/WALKING_REPAIR.md) adds the missing visual input to DNp09 and regenerates the reduced circuits. A native camera/500-neuron/FlyGym episode walked 9.52 mm in one simulated second with finite physics and lossless recording. Camera-to-LC9 rate encoding and leg coordination remain explicit proxies; natural pursuit and real-time operation are unqualified. Historical standing recordings retain their original data.
 
 Gate 0 and Gate 1 pass locally. Both pinned environments are reproducible, the real FlyGym/MuJoCo smoke runs, and the exact Brian2/PyGeNN suite passes twice with report hash `0e3da1b2e5b273206e6a3bedb1585873a1d1d8466933a6a6a19e2fff4b29f6bc`. Its 500-neuron/one-second case matches all 61,872 integer-timestep/FlyWire-ID spikes with maximum boundary-state error `1.261923898709938e-11 mV`.
 

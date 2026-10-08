@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from flybrain.backends import ReducedFAFBBrain, FullFAFBBrain, fafb_source_hashes, verify_complete_artifact
+from flybrain.adapters import SensoryEncoder
 from flybrain.body import FlyGymVNCProxy
 from flybrain.circuit import CircuitDefinition
 from flybrain.contracts import StimulusSettings
@@ -65,8 +66,9 @@ def main():
             neuron_id_column="body_id" if args.model == "malecns" else "flywire_id",
             config={"model": args.model, "duration_s": args.duration, "runtime_policy": "scientific_unbounded"},
             hashes=hashes, source_commits=source_commits, registry_version=registry.version, citations=registry.citations,
-            calibration={"brain_initial_state": brain.initial_state, "encoder_version": "spatial-bilateral-v2", "decoder_version": "population-ema-v2",
-                "motor_timescale_s": .15, "sensory_mapping": "LC4/LPLC2 pooling by official side; column mapping not supplied"}, seed=args.seed)
+            calibration={"brain_initial_state": brain.initial_state, "encoder_version": SensoryEncoder.version, "decoder_version": "population-ema-v2",
+                "motor_timescale_s": .15, "sensory_mapping": ("LC9 pixel-contrast and LC4 looming proxies pooled by official side; uncalibrated rates"
+                    if "visual_walking" in registry.population_ids else "bilateral LC4/LPLC2 pooling proxy; no anatomical retinotopy")}, seed=args.seed)
         metrics, _ = run_control_episode(brain=brain, body=body, registry=registry, recorder=recorder,
             condition="intact", duration_s=args.duration, stimulus=StimulusSettings())
         print(json.dumps(metrics, indent=2))

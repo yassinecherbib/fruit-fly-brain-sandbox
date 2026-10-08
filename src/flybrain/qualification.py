@@ -1,6 +1,33 @@
 from __future__ import annotations
 
 from typing import Any, Mapping, Sequence
+from pathlib import Path
+import json
+from hashlib import sha256
+
+
+def embodied_model_identity(root: str | Path, *, populations_path: str | Path | None = None,
+                            encoder_version: str | None = None, decoder_version: str | None = None,
+                            background_policy: str = "exclude_outputs", motor_timescale_s: float | None = .15) -> dict:
+    """Identity of the sensory, neural, decoder and native body implementation."""
+    from .adapters import SensoryEncoder, PopulationDecoder
+    from .job_contracts import canonical_hash
+    root = Path(root)
+    files = ("adapters.py", "backends.py", "brain.py", "genn_brain.py", "exact_recurrence.py",
+             "sensors.py", "body.py", "embodied.py", "contracts.py", "recording.py", "qualification.py")
+    def source_hash(path: Path) -> str:
+        # Python treats source CRLF and LF identically. Git checkouts on the
+        # Windows app and Linux GPU worker must share a scientific identity.
+        return sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+    registry_path = Path(populations_path) if populations_path else root / "config/populations.json"
+    return {"encoder_version": encoder_version or SensoryEncoder.version,
+            "decoder_version": decoder_version or PopulationDecoder.version,
+            "population_registry_hash": canonical_hash(json.loads(registry_path.read_text(encoding="utf-8"))),
+            "source_normalization": "CRLF to LF; registry canonical JSON",
+            "code_hashes": {name: source_hash(root / "src/flybrain" / name) for name in files},
+            "runner_sha256": source_hash(root / "scripts/run_embodied_batch.py"),
+            "background_policy": background_policy, "background_rate_hz": 2.0,
+            "motor_timescale_s": motor_timescale_s}
 
 
 REALTIME_RATIO_MIN = 1.0

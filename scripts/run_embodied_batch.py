@@ -23,6 +23,7 @@ from flybrain.exact_recurrence import manifest_hash  # noqa: E402
 from flybrain.genn_brain import PersistentGeNNBrain  # noqa: E402
 from flybrain.job_contracts import canonical_hash, write_json_atomic  # noqa: E402
 from flybrain.recording import RunRecorder, file_sha256  # noqa: E402
+from flybrain.qualification import embodied_model_identity
 
 
 NEURON_COUNT = 138_639
@@ -99,6 +100,10 @@ def main() -> int:
     decoder_type = PopulationDecoder if args.scientific_upgrade else DescendingDecoder
     encoder = encoder_type(registry.population_ids, registry.sides)
     decoder = decoder_type(registry.population_ids, registry.sides)
+    model_identity = embodied_model_identity(ROOT, populations_path=args.populations,
+        encoder_version=encoder.version, decoder_version=decoder.version,
+        background_policy="exclude_outputs" if args.scientific_upgrade else "legacy_uniform",
+        motor_timescale_s=getattr(decoder, "timescale_s", None))
     output_ids = (*registry.ids("descending_forward"), *registry.ids("descending_steering"))
     brain = PersistentGeNNBrain(
         circuit,
@@ -137,6 +142,7 @@ def main() -> int:
             "brain_initial_state": brain.initial_state,
             "encoder_version": encoder.version,
             "behavior_policy": "scientific-spatial-population" if args.scientific_upgrade else "historical",
+            "model_identity": model_identity,
         },
         seed=int(scientific["seed"]),
         enabled=True,
@@ -190,6 +196,7 @@ def main() -> int:
         )
     }
     scientific_input["circuit_sha256"] = file_sha256(args.circuit)
+    scientific_input["model_identity"] = model_identity
     validation = {
         "lossless_rows": (
             rows == int(performance["spikes_recorded"])
@@ -224,6 +231,7 @@ def main() -> int:
         "seed": scientific["seed"],
         "mode": "embodied",
         "scientific_input_hash": canonical_hash(scientific_input),
+        "model_identity": model_identity,
         "output_identity": canonical_hash(
             {
                 "spikes": artifacts["spikes_sha256"],

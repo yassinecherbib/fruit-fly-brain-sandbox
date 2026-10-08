@@ -130,7 +130,7 @@ class EmbodiedBatchRunner:
         self.body = body if body is not None else FlyGymVNCProxy(seed=self.seed)
         if abs(float(self.body.physics_timestep_s) - 0.0001) > 1e-12:
             raise RuntimeError("embodied qualification requires the 0.1 ms MuJoCo timestep")
-        self.eye = eye or CompoundEyeSensor(baseline_first_camera=getattr(encoder, "version", "") == "spatial-bilateral-v2")
+        self.eye = eye or CompoundEyeSensor(baseline_first_camera=getattr(encoder, "version", "").startswith("spatial-bilateral"))
         self.brain_connected = bool(brain_connected)
         self.camera_sample_stride = int(camera_sample_stride)
         self.progress = progress

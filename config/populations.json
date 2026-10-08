@@ -1,10 +1,921 @@
 {
   "schema_version": "2.0",
-  "registry_version": "fafb-v783-evidence-2026-08-20",
+  "registry_version": "fafb-v783-evidence-2026-10-08-lc9",
   "dataset": "FAFB",
   "snapshot": "783",
   "side_policy": "Official soma side from flyconnectome annotations, in the fly's perspective; never inferred from row order or root ID.",
   "populations": {
+    "visual_walking": {
+      "role": "bilateral camera-derived object-contrast proxy input to DNp09 walking pathway",
+      "coupling_enabled": true,
+      "disabled_reason": null,
+      "confidence": "anatomical and activation evidence; pixel-to-rate transfer is an uncalibrated proxy",
+      "selection_query": "cell_type == LC9",
+      "source_snapshot": "783",
+      "source_file": "Supplemental_file1_neuron_annotations.tsv",
+      "source_sha256": "9a4f8b2f843196074431ebd7cd883536afa1be86c8a4ce90970441e8be81d1be",
+      "evidence_citations": [
+        "https://doi.org/10.1016/j.neuron.2020.07.032",
+        "https://github.com/flyconnectome/flywire_annotations"
+      ],
+      "neurons": [
+        {
+          "flywire_id": 720575940603944672,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940604922982,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940606423170,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940606521180,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940608166101,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940609454798,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940612021475,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940613370482,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940613481330,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940614766166,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940614775238,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940615012667,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940615061906,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940615238075,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940615517813,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940616215513,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940616386449,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940616522726,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940616677121,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940616721921,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940617284283,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940617432603,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940617467485,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940617978789,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940618046292,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940618930459,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940619163045,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940619529455,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940619613422,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940620130462,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940620435158,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940620542746,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940620696280,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940620821333,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940620827425,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940620982049,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940621440862,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940621585903,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940622162456,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940622341354,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940622345215,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940622457235,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940622964477,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940623047438,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940623073205,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940624319880,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940624330254,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940624624176,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940625045837,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940625390979,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940625746709,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940625809816,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940626005641,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940626475858,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940626566931,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940626594447,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940626803624,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940627180618,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940628261873,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940628858954,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940628875902,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940628908375,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940629419594,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940629594839,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940630162755,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940630247243,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940631148113,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940631379449,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940631711225,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940632214497,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940632949807,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940634073825,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940634186647,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940635294309,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940636760292,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940639459280,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940642959895,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940642995360,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940643039255,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940644095511,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940644686388,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940644843118,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940645023268,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940647603252,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940648290937,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940652785057,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940661191041,
+          "side": "left",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940604681830,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940605020337,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940605318880,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940607313756,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940607839189,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940609860803,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940610002033,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940610230738,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940612224943,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940612258513,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940612354983,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940612617453,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940612627106,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940612942442,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940614135739,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940614303890,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940615480281,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940615893249,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940616204059,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940616492096,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940617486552,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940617836117,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940617878869,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940617922097,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940618541995,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940618735105,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940619410671,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940619434432,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940619601392,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940619643190,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940619676654,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940619719668,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940619788276,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940620178299,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940621001485,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940621352447,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940621415382,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940621506451,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940622008230,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940622285183,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940624069578,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940624070090,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940624273508,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940624339652,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940624740185,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940624856112,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940625127728,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940625232009,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940625772943,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940625777941,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940625971204,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940626397258,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940626451081,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940626456330,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940626613609,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940627814281,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940627841730,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940628237415,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940628337103,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940628347722,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940628654927,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940628679887,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940628889551,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940628972332,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940629300242,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940629549049,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940629791275,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940630642861,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940630788772,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940630865197,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940631199744,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940631357651,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940631486163,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940632603873,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940632619880,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940634140011,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940634336887,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940634545400,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940635224943,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940635376052,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940635689370,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940635703262,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940635970446,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940635986522,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940636056895,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940636759386,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940637379517,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940638793304,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940638976233,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940639201269,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940650416249,
+          "side": "right",
+          "type": "LC9"
+        },
+        {
+          "flywire_id": 720575940658141057,
+          "side": "right",
+          "type": "LC9"
+        }
+      ]
+    },
     "visual_threat": {
       "role": "camera-derived looming angular expansion velocity input",
       "coupling_enabled": true,

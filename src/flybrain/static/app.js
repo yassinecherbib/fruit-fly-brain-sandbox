@@ -67,7 +67,7 @@ async function loadCapabilities() {
     })]);
     state.capabilities = caps;
     state.spikeClasses.clear();
-    for (const [key, kind] of [["visual_threat", "lc4"], ["descending_steering", "dna"], ["descending_forward", "dnp"]]) {
+    for (const [key, kind] of [["visual_threat", "lc4"], ["visual_walking", "lc4"], ["descending_steering", "dna"], ["descending_forward", "dnp"]]) {
       for (const neuron of caps.modalities?.[key]?.neurons || []) state.spikeClasses.set(String(neuron.flywire_id), kind);
     }
     state.neuropilLayout = layout.regions || [];

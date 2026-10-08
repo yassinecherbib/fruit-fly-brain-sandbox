@@ -262,19 +262,29 @@ def test_remote_validation_rejects_oversized_and_unsafe_archives(tmp_path: Path,
 
 
 def test_persistent_capability_requires_matching_checked_in_report(tmp_path: Path, monkeypatch) -> None:
+    import shutil
+    from flybrain.qualification import embodied_model_identity
     monkeypatch.setenv("FLYBRAIN_PERSISTENT_RUNNER_URL", "https://runner.example.test")
     monkeypatch.setenv("FLYBRAIN_PERSISTENT_RUNNER_TOKEN", "test-token")
     (tmp_path / "config").mkdir()
+    root = Path(__file__).resolve().parents[1]
+    shutil.copytree(root / "src", tmp_path / "src")
+    (tmp_path / "scripts").mkdir()
+    shutil.copy(root / "scripts/run_embodied_batch.py", tmp_path / "scripts/run_embodied_batch.py")
+    shutil.copy(root / "config/populations.json", tmp_path / "config/populations.json")
     assert persistent_availability(tmp_path)["verified"] is False
     report = {
         "result": "pass",
         "classification": "qualified_embodied_batch_replay",
         "exact_recurrence_hash": manifest_hash(),
         "graph": {"neurons": 138_639, "aggregated_directed_edges": 15_091_983},
+        "model_identity": embodied_model_identity(tmp_path),
     }
     (tmp_path / "config" / "embodied_qualification_report.json").write_text(json.dumps(report))
     available = persistent_availability(tmp_path)
     assert available["available"] is True and available["verified"] is True
+    (tmp_path / "config/populations.json").write_text("changed registry")
+    assert persistent_availability(tmp_path)["verified"] is False
 
 
 def test_qualification_classifies_batch_replay_realtime_and_blocked() -> None:

@@ -58,6 +58,8 @@ class EvidenceRegistry:
             "descending_forward": 2,
             "descending_steering": 2,
         }
+        if "visual_walking" in self.populations:
+            required_counts["visual_walking"] = 179
         for key, count in required_counts.items():
             actual = len(self.populations.get(key, {}).get("neurons", []))
             if actual != count:

@@ -52,6 +52,8 @@ def _qualification_verified(root: Path) -> bool:
         return False
     try:
         report = json.loads(path.read_text(encoding="utf-8"))
+        from .qualification import embodied_model_identity
+        current_identity = embodied_model_identity(root)
     except (OSError, ValueError):
         return False
     return bool(
@@ -61,6 +63,7 @@ def _qualification_verified(root: Path) -> bool:
         and report.get("exact_recurrence_hash") == manifest_hash()
         and report.get("graph")
         == {"neurons": 138_639, "aggregated_directed_edges": 15_091_983}
+        and report.get("model_identity") == current_identity
     )
 
 

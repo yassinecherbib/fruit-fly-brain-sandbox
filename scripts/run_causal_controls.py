@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from flybrain.backends import FAFBBrain
+from flybrain.adapters import SensoryEncoder
 from flybrain.body import FlyGymVNCProxy
 from flybrain.circuit import CircuitDefinition
 from flybrain.contracts import StimulusSettings
@@ -61,7 +62,7 @@ def main() -> int:
                     config={"condition": condition, "duration_s": args.duration, "runtime_policy": "scientific_unbounded",
                         "circuit_version": candidate.version, "shuffle": candidate.metadata.get("shuffle"), "pathway_ids": list(map(str, args.pathway_ids))},
                     hashes=hashes, source_commits=_source_commits(dataset), registry_version=registry.version,
-                    citations=registry.citations, calibration={"encoder_version": "spatial-bilateral-v2", "decoder_version": "population-ema-v2",
+                    citations=registry.citations, calibration={"encoder_version": SensoryEncoder.version, "decoder_version": "population-ema-v2",
                         "motor_timescale_s": .15, "success_distance_mm": args.success_distance_mm, "brain_initial_state": brain.initial_state,
                         "replay_source": f"intact-{seed}" if condition == "replay" else None}, seed=seed)
                 metrics, trace = run_control_episode(brain=brain, body=body, registry=registry, recorder=recorder,

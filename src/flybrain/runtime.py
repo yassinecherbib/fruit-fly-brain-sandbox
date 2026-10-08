@@ -197,7 +197,7 @@ def simulation_worker(
                 "decoder_version": decoder.version,
                 "encoder_version": encoder.version,
                 "motor_timescale_s": decoder.timescale_s,
-                "visual_mapping": "bilateral LC4 pooling; no verified column-to-neuron map supplied",
+                "visual_mapping": "LC9 peak tile contrast + LC4 looming pooling by official side; uncalibrated rates, no anatomical retinotopy",
                 "runtime_policy": config.runtime_policy,
                 "production_qualified": False,
                 "control_window_ms": config.control_window_ms,

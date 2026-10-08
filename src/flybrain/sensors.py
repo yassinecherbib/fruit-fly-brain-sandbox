@@ -187,6 +187,7 @@ class CompoundEyeSensor:
                         change=0 if blank else float(np.clip(np.abs(tile-old).mean() * 8, 0, 1)),
                         motion_x=motion_x, motion_y=motion_y,
                         looming=0 if blank else float(np.clip(max(0, area-old_area) * 16, 0, 1)),
+                        object_contrast=0 if blank else float(np.clip(tile.std() * 4, 0, 1)),
                     ))
         self._spatial_previous = None if blank else images.copy()
         return tuple(fields)

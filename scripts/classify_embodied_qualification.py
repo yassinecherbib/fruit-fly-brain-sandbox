@@ -44,6 +44,8 @@ def _summary(primary: dict[str, Any], repeat: dict[str, Any]) -> dict[str, Any]:
                 and repeat.get("result") == "pass"
                 and recurrence_valid
                 and graph_valid
+                and primary.get("model_identity")
+                and primary.get("model_identity") == repeat.get("model_identity")
                 and all(value is True for value in validation.values())
             ),
             "output_reproducible": bool(
@@ -78,6 +80,10 @@ def main() -> int:
     repeats = [_load(path) for path in args.repeat]
     rows = [_summary(primary, repeat) for primary, repeat in zip(primaries, repeats)]
     result = classify_embodied_runs(rows)
+    identities = {canonical_hash(report.get("model_identity")) for report in primaries if report.get("model_identity")}
+    if len(identities) != 1 or any(not report.get("model_identity") for report in primaries):
+        result.update(result="fail", classification="blocked", qualified=False, live_enabled=False)
+        result.setdefault("failures", []).append("qualification runs do not share one declared embodied model identity")
     circuit_hashes = {
         str(value)
         for report in primaries
@@ -99,6 +105,7 @@ def main() -> int:
                 "aggregated_directed_edges": 15_091_983,
             },
             "circuit_sha256": next(iter(circuit_hashes), None),
+            "model_identity": primaries[0].get("model_identity"),
             "runs": rows,
         }
     )

@@ -180,6 +180,7 @@ def main() -> int:
         pd.read_csv(completeness_path, index_col=0).index.astype("int64").tolist()
     )
     population_order = (
+        "visual_walking",
         "visual_threat",
         "attractive_odor",
         "temperature_warm",
@@ -199,6 +200,7 @@ def main() -> int:
     input_ids = set(
         value
         for key in (
+            "visual_walking",
             "visual_threat",
             "attractive_odor",
             "temperature_warm",
