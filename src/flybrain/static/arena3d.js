@@ -73,13 +73,24 @@ class FlyArena3D {
   }
 
   mesh(vertices, faces, mode = this.gl.TRIANGLES) {
-    const gl = this.gl, v = new Float32Array(vertices), normals = new Float32Array(v.length);
-    const indices = faces.length ? new Uint16Array(faces) : null;
+    const gl = this.gl;
+    const wide = faces.some(index => index > 65535);
+    let expanded = false;
+    if (wide && !gl.getExtension("OES_element_index_uint")) {
+      vertices = faces.flatMap(index => vertices.slice(index*3,index*3+3)); faces = []; expanded = true;
+    }
+    const v = new Float32Array(vertices), normals = new Float32Array(v.length);
+    const indices = faces.length ? (wide ? new Uint32Array(faces) : new Uint16Array(faces)) : null;
     if (indices) for (let i = 0; i < indices.length; i += 3) {
       const a = indices[i]*3, b = indices[i+1]*3, c = indices[i+2]*3;
       const u = [v[b]-v[a],v[b+1]-v[a+1],v[b+2]-v[a+2]], w = [v[c]-v[a],v[c+1]-v[a+1],v[c+2]-v[a+2]];
       const n = [u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]];
       for (const j of [a,b,c]) for (let k = 0; k < 3; k++) normals[j+k] += n[k];
+    }
+    if (expanded) for (let i = 0; i < v.length; i += 9) {
+      const u=[v[i+3]-v[i],v[i+4]-v[i+1],v[i+5]-v[i+2]], w=[v[i+6]-v[i],v[i+7]-v[i+1],v[i+8]-v[i+2]];
+      const n=[u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]];
+      for (const j of [i,i+3,i+6]) normals.set(n,j);
     }
     for (let i = 0; i < normals.length; i += 3) {
       const length = Math.hypot(...normals.subarray(i,i+3));
@@ -87,23 +98,46 @@ class FlyArena3D {
     }
     const buffer = (data, kind) => { const b = gl.createBuffer(); gl.bindBuffer(kind,b); gl.bufferData(kind,data,gl.STATIC_DRAW); return b; };
     return {vertices: buffer(v,gl.ARRAY_BUFFER), normals: buffer(normals,gl.ARRAY_BUFFER),
-      indices: indices ? buffer(indices,gl.ELEMENT_ARRAY_BUFFER) : null, count: indices ? indices.length : v.length/3, mode};
+      indices: indices ? buffer(indices,gl.ELEMENT_ARRAY_BUFFER) : null, indexType: wide ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, count: indices ? indices.length : v.length/3, mode};
   }
 
-  async load() {
+  async load(modelId = "flygym-2.1-mujoco-geometry-v1") {
+    const requestId = this.modelRequest = (this.modelRequest || 0) + 1;
+    this.desiredModel = modelId;
     try {
-      const response = await fetch("/static/fly-model.json"); if(!response.ok) throw new Error("Mesh download failed");
-      const model = await response.json(); this.model = model;
+      this.loadingModel = modelId;
+      const flight = modelId === "flybody-d015e9b-flight-geometry-v1";
+      if (!flight && modelId !== "flygym-2.1-mujoco-geometry-v1") throw new Error("Unknown geometry identity");
+      const response = await fetch(flight ? "/api/flight-model" : "/static/fly-model.json"); if(!response.ok) throw new Error("Mesh download failed");
+      const model = await response.json();
+      if (model.version !== modelId) throw new Error("Geometry identity mismatch");
+      if (this.desiredModel !== modelId || this.modelRequest !== requestId) return;
+      if (this.meshes) for (const mesh of Object.values(this.meshes)) {
+        this.gl.deleteBuffer(mesh.vertices); this.gl.deleteBuffer(mesh.normals);
+        if (mesh.indices) this.gl.deleteBuffer(mesh.indices);
+      }
+      this.model = model;
       this.meshes = Object.fromEntries(Object.entries(model.meshes).map(([key,m]) => [key,this.mesh(m.vertices.flat(),m.faces.flat())]));
-      this.initialBody = model.initial_body; this.status.textContent = "Ready · real FlyGym geometry";
+      this.initialBody = model.initial_body; this.status.textContent = flight ? "Ready · real flybody wing geometry" : "Ready · real FlyGym geometry";
+      this.loadingModel = null;
       for(const id of ["viewOblique", "viewTop", "viewOverview"]) document.getElementById(id).disabled = false;
       this.fpsStart = performance.now(); this.draws = 0;
-      this.tick(performance.now());
-    } catch (e) { this.status.textContent = `3D view could not load: ${e.message}. Reload to retry.`; }
+      if (!this.animating) { this.animating = true; this.tick(performance.now()); }
+    } catch (e) {
+      if (this.modelRequest !== requestId) return;
+      this.loadingModel = null; this.status.textContent = `3D view could not load: ${e.message}. Reload to retry.`;
+    }
   }
 
   update(frame) {
     this.frame = frame; this.previousArrival = this.lastArrival; this.lastArrival = performance.now();
+    const modelId = frame.body?.geometry_model || "flygym-2.1-mujoco-geometry-v1";
+    if (this.desiredModel !== modelId) {
+      this.desiredModel = modelId;
+      this.modelRequest = (this.modelRequest || 0) + 1;
+      this.loadingModel = null;
+    }
+    if (this.model?.version !== modelId && this.loadingModel !== modelId) this.load(modelId);
     if(this.previousArrival) this.updateHz = 1000 / Math.max(1,this.lastArrival-this.previousArrival);
   }
 
@@ -120,7 +154,7 @@ class FlyArena3D {
     gl.uniformMatrix4fv(this.uniform.model,false,matrix); gl.uniform4fv(this.uniform.color,color);
     gl.bindBuffer(gl.ARRAY_BUFFER,mesh.vertices); gl.vertexAttribPointer(this.position,3,gl.FLOAT,false,0,0); gl.enableVertexAttribArray(this.position);
     gl.bindBuffer(gl.ARRAY_BUFFER,mesh.normals); gl.vertexAttribPointer(this.normal,3,gl.FLOAT,false,0,0); gl.enableVertexAttribArray(this.normal);
-    if(mesh.indices) { gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,mesh.indices); gl.drawElements(mesh.mode,mesh.count,gl.UNSIGNED_SHORT,0); }
+    if(mesh.indices) { gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,mesh.indices); gl.drawElements(mesh.mode,mesh.count,mesh.indexType,0); }
     else gl.drawArrays(mesh.mode,0,mesh.count);
   }
 
@@ -152,7 +186,7 @@ class FlyArena3D {
       this.draw(this.sphere,this.transform(env.threat_x_mm,env.threat_y_mm,2,radius),[1,.55,.44,1]);
     }
     const poses = body?.geometry_poses;
-    if(poses?.length === this.model.geoms.length) {
+    if(poses?.length === this.model.geoms.length && (body.geometry_model || "flygym-2.1-mujoco-geometry-v1") === this.model.version) {
       this.model.geoms.forEach((geom,i) => {
         const p=poses[i], r=p.slice(3);
         const matrix=new Float32Array([r[0],r[3],r[6],0, r[1],r[4],r[7],0, r[2],r[5],r[8],0, p[0],p[1],p[2],1]);
@@ -170,7 +204,7 @@ class FlyArena3D {
           env?.threat_caught ? "Threat contact · recorded stimulus event" :
           ["completed","stopped","paused","error"].includes(this.sourceState) ? `${this.sourceState} · last measured pose` :
           age>2 ? `Waiting for simulation · ${age.toFixed(0)} s since update` :
-          `${this.frame.motor?.gait === "stand" ? "Standing · no walking command" : "Measured walking pose"} · ${(this.updateHz || 0).toFixed(1)} updates/s`;
+          `${body.geometry_model?.startsWith("flybody-") ? "Measured flight physics pose · stability unqualified" : this.frame.motor?.gait === "stand" ? "Standing · no walking command" : "Measured walking pose"} · ${(this.updateHz || 0).toFixed(1)} updates/s`;
       }
     }
     requestAnimationFrame(t=>this.tick(t));

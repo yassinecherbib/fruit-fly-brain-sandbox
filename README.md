@@ -61,6 +61,26 @@ The default data root is `D:\fruit-fly-data`. The bootstrap downloads the pinned
 
 Open <http://127.0.0.1:8000>. The server binds to loopback only.
 
+### Flight experiment
+
+Install the pinned official wing/body assets once:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/bootstrap_flight.py
+```
+
+Choose **Movement → Flight · airborne release assay**, then start a recorded
+science run. Flight has a separate 500-neuron circuit and also supports the
+complete FAFB circuit on the CPU. DNp01 spikes gate a wing-pattern motor proxy;
+DNg02 rates modulate bilateral stroke amplitude. MuJoCo computes wing fluid
+forces and the resulting body trajectory. The viewer displays measured poses.
+
+This is an experimental powered-flight mechanism from a 3 mm airborne release,
+not a model of a ground launch or qualified sustained flight. It still needs
+VNC/muscle physiology and calibrated flight control. The current reduced assay
+activates DNp01; DNg02 is silent. See [flight mechanism](docs/FLIGHT_MECHANISM.md)
+for the evidence and limits.
+
 If the data root is elsewhere, pass the same `-DataRoot` value to both PowerShell setup scripts and update `config/dataset_manifest.json` so its `data_root` matches. Do not commit downloaded datasets or secrets.
 
 ## Useful commands

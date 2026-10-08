@@ -22,6 +22,22 @@ There are 371 distinct evidence seeds. `EvidenceRegistry.validate()` rejects wro
 
 These circuits are evidence-preserving research candidates, not a claim that the complete 138,639-neuron v783 graph has been reduced without scientific loss.
 
+### Separate flight experiment
+
+`config/populations_flight.json` preserves the walking populations and adds 22
+HS/VS1–8 visual-motion cells, 2 DNp01 giant fibers, and 25 DNg02 cells: 420 seeds.
+`circuit_flight_500.json.gz` retains every seed and the same edge/transmitter rules,
+with path selection directed toward the flight outputs. Walking artifacts are
+unchanged. Flight can also use the complete FAFB graph.
+
+Flight uses native flybody eye cameras and MuJoCo ellipsoid wing aerodynamics,
+with explicit analytic wing-pattern motor and pixel-to-rate proxies. DNp01
+opens a 0.5 s flight bout; DNg02 modulates power and contralateral wing stroke
+amplitude. DNg02 alone cannot initiate. The body is released at 3 mm with zero
+velocity; no body trajectory or extra lift force is imposed. This does not
+simulate a leg-powered ground launch. Neither sustained stable flight nor
+biological VNC/muscle dynamics is qualified. See [flight specification](FLIGHT_MECHANISM.md).
+
 ## Sensory pipeline
 
 The world-to-brain boundary accepts normalized `SensoryFrame` values only.

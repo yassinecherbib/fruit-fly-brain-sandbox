@@ -140,4 +140,6 @@ class CircuitDefinition:
 
 def circuit_path(root: str | Path, version: str) -> Path:
     safe = version.removeprefix("fafb-v783-")
+    if safe.startswith("flight-"):
+        safe = safe.replace("flight-", "flight_", 1)
     return Path(root) / "config" / "circuits" / f"circuit_{safe}.json.gz"

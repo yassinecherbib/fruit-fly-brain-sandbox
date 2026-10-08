@@ -73,6 +73,7 @@
           <button id="stopButton" disabled>Stop</button>
         </div>
         <div class="form-grid">
+          <label>Movement <select id="locomotion"><option value="walk">Walking</option><option value="flight">Flight · airborne release assay</option></select></label>
           <label>Run policy <select id="runtimePolicy"><option value="scientific_unbounded">Recorded science · any speed</option><option value="interactive_realtime">Qualified real time</option></select></label>
           <label>Duration <span><output id="durationOut">60</output> s</span><input id="duration" type="range" min="5" max="300" value="60" /></label>
           <label>Seed <input id="seed" type="number" min="0" value="7" /></label>
@@ -134,6 +135,7 @@
           <li><i class="verified"></i><div><b>DNp09 · bilateral</b><span>forward-walking initiation · high confidence</span></div></li>
           <li><i class="verified"></i><div><b>DNa02 · bilateral</b><span>right-minus-left steering · high confidence</span></div></li>
           <li><i class="assumption"></i><div><b>Hybrid locomotion controller</b><span>explicit VNC/leg-pattern proxy, not a VNC model</span></div></li>
+          <li><i class="assumption"></i><div><b>Flight mode · DNp01 / DNg02</b><span>giant-fiber initiation, wing power/steering · fluid wings with analytic motor proxy · 3 mm release, no ground launch or stable-flight qualification</span></div></li>
         </ul>
         <div id="events" class="events"><p><time>—</time> Waiting for an experiment.</p></div>
       </section>
@@ -167,7 +169,7 @@
       </section>
     </main>
     <div id="toast" role="status" aria-live="polite"></div>
-    <script src="/static/arena3d.js?v=20261008-1" defer></script>
-    <script src="/static/app.js?v=20261008-6" defer></script>
+    <script src="/static/arena3d.js?v=20261008-flight" defer></script>
+    <script src="/static/app.js?v=20261008-flight" defer></script>
   </body>
 </html>

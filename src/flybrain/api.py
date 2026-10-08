@@ -41,6 +41,7 @@ class StimulusRequest(StrictModel):
 
 
 class RunRequest(StrictModel):
+    locomotion: Literal["walk", "flight"] = "walk"
     mode: Literal["live-reduced"] = "live-reduced"
     duration_s: float = Field(60.0, ge=0.05, le=86400)
     seed: int = Field(0, ge=0)
@@ -96,6 +97,14 @@ app = FastAPI(
     docs_url="/api/docs",
     redoc_url=None,
 )
+
+
+@app.get("/api/flight-model")
+def flight_model():
+    path = STATIC / "flight-model.json.gz"
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="flight geometry unavailable")
+    return FileResponse(path, media_type="application/json", headers={"Content-Encoding": "gzip"})
 runs = RunManager(ROOT)
 offline = OfflineJobManager(ROOT, runs)
 runs.external_busy = offline.has_active_worker

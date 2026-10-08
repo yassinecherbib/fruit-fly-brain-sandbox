@@ -48,8 +48,9 @@ function setRunState(value) {
   chip.querySelector("b").textContent = value[0].toUpperCase() + value.slice(1);
   const active = ["initializing", "running", "paused", "stopping"].includes(value);
   const policy = state.capabilities?.runtime_policies?.[$("runtimePolicy").value];
-  $("startButton").disabled = active || !policy?.available || !$("circuit").value;
-  for (const id of ["runtimePolicy", "circuit", "backend", "duration", "seed"]) $(id).disabled = active;
+  const flight = $("locomotion").value === "flight";
+  $("startButton").disabled = active || !policy?.available || !$("circuit").value || (flight && !policy?.flight?.available);
+  for (const id of ["locomotion", "runtimePolicy", "circuit", "backend", "duration", "seed"]) $(id).disabled = active;
   $("pauseButton").disabled = !active || value === "initializing" || value === "stopping";
   $("stopButton").disabled = !active || value === "stopping";
   $("researchPlay").disabled = active || !state.researchReady;
@@ -67,7 +68,7 @@ async function loadCapabilities() {
     })]);
     state.capabilities = caps;
     state.spikeClasses.clear();
-    for (const [key, kind] of [["visual_threat", "lc4"], ["visual_walking", "lc4"], ["descending_steering", "dna"], ["descending_forward", "dnp"]]) {
+    for (const [key, kind] of [["visual_threat", "lc4"], ["visual_walking", "lc4"], ["descending_steering", "dna"], ["descending_forward", "dnp"], ["descending_flight_initiation", "dnp"], ["descending_flight_power", "dna"]]) {
       for (const neuron of caps.modalities?.[key]?.neurons || []) state.spikeClasses.set(String(neuron.flywire_id), kind);
     }
     state.neuropilLayout = layout.regions || [];
@@ -97,17 +98,19 @@ async function loadCapabilities() {
 }
 
 function configureRunPolicy() {
+  const flight = $("locomotion").value === "flight";
+  if (flight) $("runtimePolicy").value = "scientific_unbounded";
   const science = $("runtimePolicy").value === "scientific_unbounded";
   const policy = state.capabilities?.runtime_policies?.[$("runtimePolicy").value];
   const circuit = $("circuit");
   const previous = circuit.value;
   circuit.replaceChildren();
-  const versions = science ? (policy?.circuits || []) : (policy?.selected_circuit ? [policy.selected_circuit] : []);
+  const versions = flight ? (policy?.flight?.available ? policy.flight.circuits : []) : science ? (policy?.circuits || []) : (policy?.selected_circuit ? [policy.selected_circuit] : []);
   for (const version of versions) circuit.add(new Option(version === "fafb-v783-complete" ? "Complete FAFB · 138,639 neurons" : `${version.replace("fafb-v783-", "")} neurons`, version));
   if (versions.includes(previous)) circuit.value = previous;
   if (!versions.length) circuit.add(new Option("No available circuit", ""));
   $("availability").className = "notice";
-  $("availability").textContent = science ? "Local CPU experiment. NumPy starts without compilation; Cython can take minutes to compile. Simulation time advances after each completed neural and physics window. Gait remains a FlyGym proxy." : (policy?.reason || "Real-time qualification unavailable.");
+  $("availability").textContent = flight ? (policy?.flight?.reason || "Flight assets unavailable") : science ? "Local CPU experiment. NumPy starts without compilation; Cython can take minutes to compile. Simulation time advances after each completed neural and physics window. Gait remains a FlyGym proxy." : (policy?.reason || "Real-time qualification unavailable.");
   setRunState(state.runId ? $("stateChip").querySelector("b").textContent.toLowerCase() : "idle");
 }
 
@@ -129,6 +132,7 @@ function stimulusPayload() {
 
 function runPayload() {
   return {
+    locomotion: $("locomotion").value,
     duration_s: Number($("duration").value),
     seed: Number($("seed").value),
     circuit_version: $("circuit").value,
@@ -197,6 +201,8 @@ async function recoverActiveRun() {
   $("replayControls").hidden = true;
   state.runId = active.run_id;
   const config = active.config || {};
+  $("locomotion").value = config.locomotion || "walk";
+  configureRunPolicy();
   for (const [id, field] of [["duration","duration_s"],["seed","seed"],["circuit","circuit_version"],["backend","backend"],["runtimePolicy","runtime_policy"]]) {
     if (config[field] !== undefined) $(id).value = config[field];
   }
@@ -255,13 +261,17 @@ function renderTelemetry(frame) {
   $("memoryMetric").textContent = `${Math.round(frame.memory_mb)} MB`;
   $("writerMetric").textContent = `${frame.writer_backlog} rows`;
   $("gaitValue").textContent = motor.gait.toUpperCase();
-  $("forwardValue").textContent = motor.forward.toFixed(2);
-  $("turnValue").textContent = motor.turn.toFixed(2);
-  $("forwardBar").style.width = `${Math.max(0, motor.forward) * 100}%`;
-  const turn = Math.max(-1, Math.min(1, motor.turn));
+  const flight = body.geometry_model?.startsWith("flybody-");
+  const forward = flight ? motor.flight_power : motor.forward;
+  const turn = Math.max(-1, Math.min(1, flight ? motor.flight_asymmetry : motor.turn));
+  document.querySelector(".command-readout span").textContent = flight ? "Wing power" : "Forward";
+  document.querySelector(".bipolar span").textContent = flight ? "Wing asymmetry" : "Turn";
+  $("forwardValue").textContent = forward.toFixed(2);
+  $("turnValue").textContent = turn.toFixed(2);
+  $("forwardBar").style.width = `${Math.max(0, forward) * 100}%`;
   $("turnBar").style.left = `${turn < 0 ? 50 + turn * 50 : 50}%`;
   $("turnBar").style.width = `${Math.abs(turn) * 50}%`;
-  $("poseValue").textContent = `${body.x_mm.toFixed(1)}, ${body.y_mm.toFixed(1)} mm · ${(body.heading_rad * 180 / Math.PI).toFixed(0)}°`;
+  $("poseValue").textContent = `${body.x_mm.toFixed(1)}, ${body.y_mm.toFixed(1)}, ${body.z_mm.toFixed(1)} mm · ${(body.heading_rad * 180 / Math.PI).toFixed(0)}°`;
   $("loomValue").textContent = sensory.looming_expansion.toFixed(3);
   $("motionValue").textContent = sensory.visual_motion.toFixed(3);
   $("odorValue").textContent = `${sensory.odor_left.toFixed(3)} / ${sensory.odor_right.toFixed(3)}`;
@@ -328,8 +338,13 @@ function renderReplayFrame(frame) {
 
 function renderDescending(rates) {
   const mods = state.capabilities?.modalities || {};
-  const dnp = mods.descending_forward?.neurons || [];
-  const dna = mods.descending_steering?.neurons || [];
+  const flight = state.latest?.body?.geometry_model?.startsWith("flybody-");
+  const dnp = (flight ? mods.descending_flight_initiation : mods.descending_forward)?.neurons || [];
+  const dna = (flight ? mods.descending_flight_power : mods.descending_steering)?.neurons || [];
+  $("dnpValue").previousElementSibling.textContent = flight ? "DNp01 mean" : "DNp09 mean";
+  $("dnpValue").nextElementSibling.textContent = flight ? "escape initiation proxy" : "walking initiation";
+  $("dnaValue").previousElementSibling.textContent = flight ? "DNg02 Δ R−L" : "DNa02 Δ R−L";
+  $("dnaValue").nextElementSibling.textContent = flight ? "wing amplitude steering proxy" : "steering";
   const mean = dnp.length ? dnp.reduce((sum, neuron) => sum + Number(rates[neuron.flywire_id] || rates[String(neuron.flywire_id)] || 0), 0) / dnp.length : 0;
   const sideMean = (side) => {
     const cells = dna.filter((neuron) => neuron.side === side);
@@ -680,6 +695,7 @@ function seekReplay() {
 }
 
 function wireControls() {
+  $("locomotion").addEventListener("change", configureRunPolicy);
   $("resetButton").disabled = false;
   $("startButton").addEventListener("click", startRun);
   $("runtimePolicy").addEventListener("change", configureRunPolicy);

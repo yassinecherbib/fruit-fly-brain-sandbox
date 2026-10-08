@@ -20,6 +20,7 @@ from .adapters import DescendingDecoder, SensoryEncoder, PopulationDecoder
 from .backends import ReducedFAFBBrain, FullFAFBBrain, GaitProxyMotorBackend, population_output, fafb_source_hashes, verify_complete_artifact
 from .activity import RegionActivityAggregator
 from .body import FlyGymVNCProxy
+from .flight import FlightDecoder, FlightSensoryEncoder, FlyBodyFlightProxy, verify_flight_assets
 from .brain import PersistentBrian2Brain
 from .capabilities import (
     HARD_MEMORY_GB,
@@ -80,7 +81,7 @@ def resolve_runtime_circuit(root: Path, config: ExperimentConfig, dataset: Mappi
         if config.runtime_policy != "scientific_unbounded":
             raise ValueError("complete Brian2 closed loop requires scientific_unbounded")
         return Path(dataset["data_root"]) / dataset["paths"]["model_ready"] / "circuit_complete_v783.npz"
-    if config.circuit_version not in {f"fafb-v783-{size}" for size in (500, 1000, 2000, 5000)}:
+    if config.circuit_version not in {f"fafb-v783-{size}" for size in (500, 1000, 2000, 5000)} | {"fafb-v783-flight-500"}:
         raise ValueError("unsupported runtime circuit version")
     return circuit_path(root, config.circuit_version)
 
@@ -143,7 +144,8 @@ def simulation_worker(
         progress("Loading neural circuit")
         config = experiment_from_dict(config_data)
         dataset = json.loads((root / "config" / "dataset_manifest.json").read_text())
-        registry = EvidenceRegistry.load(root / "config" / "populations.json")
+        registry_path = root / "config" / ("populations_flight.json" if config.locomotion == "flight" else "populations.json")
+        registry = EvidenceRegistry.load(registry_path)
         path = resolve_runtime_circuit(root, config, dataset)
         full_options = {}
         if config.circuit_version == "fafb-v783-complete":
@@ -152,12 +154,16 @@ def simulation_worker(
         circuit = CircuitDefinition.load(path)
         if set(registry.all_ids) - set(circuit.neuron_ids):
             raise RuntimeError("selected circuit does not retain every evidence seed")
-        encoder = SensoryEncoder(registry.population_ids, registry.sides)
+        encoder_class = FlightSensoryEncoder if config.locomotion == "flight" else SensoryEncoder
+        encoder = encoder_class(registry.population_ids, registry.sides)
         output_ids = (
             *registry.ids("descending_forward"),
             *registry.ids("descending_steering"),
         )
-        decoder = PopulationDecoder(registry.population_ids, registry.sides, timescale_s=config.motor_timescale_s)
+        if config.locomotion == "flight":
+            output_ids = (*registry.ids("descending_flight_initiation"), *registry.ids("descending_flight_power"))
+        decoder_class = FlightDecoder if config.locomotion == "flight" else PopulationDecoder
+        decoder = decoder_class(registry.population_ids, registry.sides, timescale_s=config.motor_timescale_s)
         brain_class = FullFAFBBrain if config.circuit_version == "fafb-v783-complete" else ReducedFAFBBrain
         brain = brain_class(
             circuit,
@@ -170,7 +176,7 @@ def simulation_worker(
             **full_options,
         )
         progress("Preparing FlyGym body and cameras")
-        body = FlyGymVNCProxy(seed=config.seed)
+        body = FlyBodyFlightProxy(seed=config.seed, root=root) if config.locomotion == "flight" else FlyGymVNCProxy(seed=config.seed)
         motor_backend = GaitProxyMotorBackend(body, decoder, connected=config.brain_output_connected, silenced_ids=config.lesions)
         body_state = body.telemetry()
         environment = EnvironmentState(config.stimulus)
@@ -182,22 +188,27 @@ def simulation_worker(
             for item in dataset["artifacts"]
         }
         hashes["circuit"] = file_sha256(path)
-        hashes["population_registry"] = file_sha256(root / "config/populations.json")
+        hashes["population_registry"] = file_sha256(registry_path)
+        if config.locomotion == "flight":
+            hashes["flight_body_manifest"] = file_sha256(root / "config/flight_body.json")
         from .capabilities import upgrade_code_hashes
         hashes.update({f"code/{name}": value for name, value in upgrade_code_hashes(root).items()})
+        commits = _source_commits(dataset)
+        if config.locomotion == "flight":
+            commits["flybody"] = body.asset_manifest["commit"]
         recorder = RunRecorder(
             run_dir,
             run_id=run_id,
             config=asdict(config),
             hashes=hashes,
-            source_commits=_source_commits(dataset),
+            source_commits=commits,
             registry_version=registry.version,
             citations=registry.citations,
             calibration={
                 "decoder_version": decoder.version,
                 "encoder_version": encoder.version,
                 "motor_timescale_s": decoder.timescale_s,
-                "visual_mapping": "LC9 peak tile contrast + LC4 looming pooling by official side; uncalibrated rates, no anatomical retinotopy",
+                "visual_mapping": ("LC9 contrast + LC4 looming + HS/VS pooled bilateral image motion; uncalibrated spiking proxy for graded visual cells" if config.locomotion == "flight" else "LC9 peak tile contrast + LC4 looming pooling by official side; uncalibrated rates, no anatomical retinotopy"),
                 "runtime_policy": config.runtime_policy,
                 "production_qualified": False,
                 "control_window_ms": config.control_window_ms,
@@ -205,6 +216,12 @@ def simulation_worker(
                 "measured_controller_settling_interval_s": 0.15,
                 "region_measure": "synapse-weighted activity proxy",
                 "brain_initial_state": brain.initial_state,
+                "locomotion": config.locomotion,
+                **({"flight_setup": "3 mm airborne release; 47.5 degree pitch; zero initial velocity; no leg-powered launch",
+                    "wing_pattern": "218 Hz analytic motor proxy; DNp01-gated 0.5 s bouts; DNg02 amplitude/steering",
+                    "flight_cameras": "native flybody pinhole eye cameras, 240x320, not FlyGym fisheye calibration",
+                    "body_source_commit": body.asset_manifest["commit"],
+                    "stable_flight_qualified": False} if config.locomotion == "flight" else {}),
             },
             seed=config.seed,
             enabled=config.recording_policy != "off",
@@ -338,7 +355,8 @@ def simulation_worker(
             "lost_records": 0,
             "display_frames": display_count,
         }
-        recorder.finish(final_state, performance=performance)
+        recorder.finish(final_state, performance=performance,
+                        warnings=("Flight motor proxy from airborne release; ground launch and sustained flight unqualified",) if config.locomotion == "flight" else ())
         _put_latest(
             output,
             {
@@ -428,6 +446,8 @@ class RunManager:
         path = resolve_runtime_circuit(self.root, config, dataset)
         if not path.is_file():
             raise ValueError("requested circuit artifact is unavailable")
+        if config.locomotion == "flight":
+            verify_flight_assets(self.root)
         run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ-") + uuid.uuid4().hex[:8]
         output = self.context.Queue(maxsize=4)
         commands = self.context.Queue(maxsize=32)

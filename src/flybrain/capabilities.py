@@ -43,6 +43,20 @@ def build_capability_report(root: str | Path) -> CapabilityReport:
     root = Path(root)
     dataset = json.loads((root / "config" / "dataset_manifest.json").read_text())
     registry = EvidenceRegistry.load(root / "config" / "populations.json")
+    flight_populations = {}
+    if (root / "config/populations_flight.json").is_file():
+        flight_registry = EvidenceRegistry.load(root / "config/populations_flight.json")
+        flight_populations = {key: value for key, value in flight_registry.populations.items() if key.startswith("descending_flight")}
+    from .flight import verify_flight_assets
+    flight_available = False
+    flight_reason = "Run scripts/bootstrap_flight.py to install pinned body assets"
+    if (root / "config/flight_body.json").is_file():
+        try:
+            verify_flight_assets(root)
+            flight_available = (root / "config/circuits/circuit_flight_500.json.gz").is_file()
+            flight_reason = "Airborne release assay; analytic wing motor proxy; sustained flight unqualified"
+        except RuntimeError as exc:
+            flight_reason = str(exc)
     _, selected, benchmark_status = _load_benchmarks(root)
     memory = psutil.virtual_memory()
     data_root = Path(dataset["data_root"])
@@ -120,13 +134,15 @@ def build_capability_report(root: str | Path) -> CapabilityReport:
                 "confidence": value.get("confidence"),
                 "disabled_reason": value.get("disabled_reason"),
             }
-            for key, value in registry.populations.items()
+            for key, value in (dict(registry.populations) | flight_populations).items()
         },
         selected_circuit=selected,
         benchmark_status=benchmark_status,
         warnings=tuple(warnings),
         runtime_policies={
             "scientific_unbounded": {"available": brian_available and mujoco_available and flygym_available,
+                "flight": {"available": flight_available and brian_available and mujoco_available,
+                           "reason": flight_reason, "circuits": ["fafb-v783-flight-500", "fafb-v783-complete"]},
                 "qualified": False, "label": "Recorded science; simulation time; slower runs allowed",
                 "circuits": [f"fafb-v783-{size}" for size in (500, 1000, 2000, 5000) if (root / "config/circuits" / f"circuit_{size}.json.gz").is_file()] +
                     (["fafb-v783-complete"] if (data_root / dataset["paths"]["model_ready"] / "circuit_complete_v783.npz").is_file() else [])},
@@ -144,7 +160,7 @@ def upgrade_code_hashes(root: str | Path) -> dict[str, str]:
     from .recording import file_sha256
     root = Path(root)
     return {name: file_sha256(root / "src/flybrain" / name) for name in
-        ("adapters.py", "backends.py", "brain.py", "sensors.py", "runtime.py", "body.py", "recording.py", "contracts.py", "worker_lease.py")}
+        ("adapters.py", "backends.py", "brain.py", "sensors.py", "runtime.py", "body.py", "flight.py", "recording.py", "contracts.py", "worker_lease.py")}
 
 
 def qualified_upgrade_circuit(root: str | Path, config: ExperimentConfig) -> str | None:

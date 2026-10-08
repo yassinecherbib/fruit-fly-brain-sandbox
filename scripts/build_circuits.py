@@ -151,6 +151,8 @@ def region_weights(raw: pd.DataFrame, selected: set[int]) -> dict[str, dict[str,
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--sizes", nargs="+", type=int, default=list(SIZES))
+    parser.add_argument("--registry", type=Path, default=ROOT / "config/populations.json")
+    parser.add_argument("--variant", choices=("walking", "flight"), default="walking")
     parser.add_argument("--unknown-nt-policy", choices=("error", "legacy_zero", "excitatory", "inhibitory"), default="error")
     args = parser.parse_args()
     sizes = tuple(sorted(set(args.sizes)))
@@ -158,7 +160,7 @@ def main() -> int:
         raise ValueError("sizes must be between 1 and 5000")
 
     dataset = json.loads((ROOT / "config" / "dataset_manifest.json").read_text())
-    registry = json.loads((ROOT / "config" / "populations.json").read_text())
+    registry = json.loads(args.registry.read_text())
     if str(dataset["snapshot"]) != "783" or str(registry["snapshot"]) != "783":
         raise RuntimeError("mixed FAFB snapshots are forbidden")
     data_root = Path(dataset["data_root"])
@@ -188,6 +190,8 @@ def main() -> int:
         "descending_forward",
         "descending_steering",
     )
+    if args.variant == "flight":
+        population_order += ("visual_flight_motion", "descending_flight_initiation", "descending_flight_power")
     ids_by_population = {
         key: [int(row["flywire_id"]) for row in registry["populations"][key]["neurons"]]
         for key in population_order
@@ -211,6 +215,9 @@ def main() -> int:
     output_ids = set(ids_by_population["descending_forward"]) | set(
         ids_by_population["descending_steering"]
     )
+    if args.variant == "flight":
+        output_ids = set(ids_by_population["descending_flight_initiation"]) | set(ids_by_population["descending_flight_power"])
+        input_ids.update(ids_by_population["visual_flight_motion"])
 
     transmitter = (
         raw[["pre_root_id", "nt_type"]]
@@ -243,7 +250,7 @@ def main() -> int:
         effects = [transmitter_effect(value, unknown_policy=args.unknown_nt_policy) for value in nt_types]
         payload = {
             "schema_version": "1.0",
-            "circuit_version": f"fafb-v783-{size}",
+            "circuit_version": f"fafb-v783-{'flight-' if args.variant == 'flight' else ''}{size}",
             "snapshot": "783",
             "neuron_ids": [str(value) for value in neuron_ids],
             "edges": {
@@ -274,7 +281,9 @@ def main() -> int:
                 **selection_stats,
             },
         }
-        path = output_dir / f"circuit_{size}.json.gz"
+        path = output_dir / f"circuit_{'flight_' if args.variant == 'flight' else ''}{size}.json.gz"
+        if args.variant == "flight":
+            payload["metadata"]["selection_description"] = "Evidence seeds and strongest directed sensory-to-DNp01/DNg02 paths, at most four 5+-synapse hops; same deterministic ranking and transmitter policy as walking."
         with gzip.open(path, "wt", encoding="utf-8", compresslevel=9) as handle:
             json.dump(payload, handle, separators=(",", ":"))
         print(f"{path}: {size} neurons, {len(subset)} edges")

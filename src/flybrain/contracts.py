@@ -83,8 +83,16 @@ class ExperimentConfig:
     runtime_policy: str = "interactive_realtime"
     motor_timescale_s: float = 0.15
     background_policy: str = "exclude_outputs"
+    locomotion: str = "walk"
 
     def __post_init__(self) -> None:
+        if self.locomotion not in {"walk", "flight"}:
+            raise ValueError("locomotion must be walk or flight")
+        flight_circuit = self.circuit_version in {"fafb-v783-flight-500", "fafb-v783-complete"}
+        if self.locomotion == "flight" and (not flight_circuit or self.runtime_policy != "scientific_unbounded"):
+            raise ValueError("flight requires scientific_unbounded and a flight or complete circuit")
+        if self.locomotion == "walk" and "flight" in self.circuit_version:
+            raise ValueError("flight circuit requires flight locomotion")
         if self.mode != "live-reduced":
             raise ValueError("ExperimentConfig.mode must be 'live-reduced'")
         _bounded(self.duration_s, "duration_s", 0.05, 86_400.0)
@@ -261,13 +269,19 @@ class MotorCommand:
     saturated_forward: bool = False
     saturated_turn: bool = False
     brain_connected: bool = True
+    flight_power: float = 0.0
+    flight_asymmetry: float = 0.0
 
     def __post_init__(self) -> None:
         _bounded(self.forward, "forward", -1.0, 1.0)
         _bounded(self.turn, "turn", -1.0, 1.0)
-        if self.gait not in {"stand", "walk"}:
-            raise ValueError("gait must be stand or walk")
-        if not self.brain_connected and (self.forward != 0 or self.turn != 0 or self.gait != "stand"):
+        _bounded(self.flight_power, "flight_power", 0, 1)
+        _bounded(self.flight_asymmetry, "flight_asymmetry", -1, 1)
+        if self.gait not in {"stand", "walk", "fly"}:
+            raise ValueError("gait must be stand, walk or fly")
+        if self.gait != "fly" and (self.flight_power or self.flight_asymmetry):
+            raise ValueError("flight commands require fly gait")
+        if not self.brain_connected and (self.forward != 0 or self.turn != 0 or self.gait != "stand" or self.flight_power or self.flight_asymmetry):
             raise ValueError("disconnected brain output must be neutral")
 
 
@@ -281,6 +295,7 @@ class BodyTelemetry:
     controller: str = "FlyGym hybrid VNC/leg-pattern proxy"
     # MuJoCo geometry transforms, ordered as the pinned browser view model.
     geometry_poses: Tuple[Tuple[float, ...], ...] = field(default_factory=tuple)
+    geometry_model: str = "flygym-2.1-mujoco-geometry-v1"
 
 
 @dataclass(frozen=True)
