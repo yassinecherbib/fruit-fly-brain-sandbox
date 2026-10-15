@@ -21,7 +21,7 @@ from .replay import build_neural_replay, validate_replay_table, write_replay
 
 
 KAGGLE_DURATIONS_S = frozenset({10, 60, 300})
-KERNEL_SLUG = "flybrain-exact-recurrence"
+KERNEL_SLUG = "yassinepg1/fafb-v783-exact-recurrence"
 MAX_TRANSPORT_RETRIES = 5
 MAX_REMOTE_WALL_SECONDS = 4 * 60 * 60
 MAX_DOWNLOAD_BYTES = 16 * 1024**3
@@ -77,7 +77,7 @@ def availability(root: str | Path | None = None) -> Mapping[str, Any]:
     """Return availability separately from scientific verification."""
     root = Path(root) if root is not None else Path(__file__).resolve().parents[2]
     equivalence = _matching_report(root, "genn_equivalence_report.json")
-    qualification = _matching_report(root, "kaggle_exact_qualification.json")
+    qualification = _qualified_gpu_report(root)
     verified = equivalence and qualification
     try:
         _api()
@@ -87,12 +87,42 @@ def availability(root: str | Path | None = None) -> Mapping[str, Any]:
     return {"available": True, "verified": verified, "reason": reason}
 
 
+def _qualified_gpu_report(root: Path, report: Mapping[str, Any] | None = None, gpu: Mapping[str, Any] | None = None) -> bool:
+    """Unlock only measured complete-graph results from the current CUDA engine."""
+    try:
+        if report is None:
+            report = json.loads((root / 'config/kaggle_exact_qualification.json').read_text(encoding='utf-8'))
+        if gpu is None:
+            gpu = json.loads((root / 'config/kaggle_cuda_equivalence.json').read_text(encoding='utf-8'))
+        gpu = dict(gpu)
+        digest = gpu.pop('report_hash')
+        engine_hash = file_sha256(root / 'src/flybrain/genn_brain.py')
+        stages = ('exact_neural_predetermined', 'exact_neural_stress_150hz', 'recorded_lossless', 'embodied_senses_decode')
+        required_cases = gpu.get('required_cases', [])
+        return (
+            report.get('result') == gpu.get('result') == 'pass'
+            and report.get('exact_recurrence_hash') == gpu.get('exact_recurrence_hash') == manifest_hash()
+            and report.get('probe_source_sha256') == file_sha256(root / 'scripts/kaggle_exact_recurrence_probe.py')
+            and report.get('genn_backend_code_sha256') == gpu.get('artifacts', {}).get('genn_backend_code_sha256') == engine_hash
+            and canonical_hash(gpu) == digest
+            and gpu.get('environment', {}).get('genn_backend') == 'cuda'
+            and gpu.get('environment', {}).get('connectivity_layout') == 'compact_csr'
+            and len(required_cases) == 8
+            and {row['name'] for row in gpu['cases'] if row.get('status') == 'pass'} == set(required_cases)
+            and report.get('graph', {}).get('neurons') == 138_639
+            and report.get('graph', {}).get('aggregated_directed_edges') == 15_091_983
+            and report.get('gates', {}).get('proceed_to_embodied_benchmark') is True
+            and all(report.get('stages', {}).get(name, {}).get('status') == 'pass' for name in stages)
+        )
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+
+
 def _copy_submission_notebook(root: Path, stage: Path, request: Mapping[str, Any]) -> None:
+    from .kaggle_notebook import build_notebook
     source = root / "notebooks" / "kaggle_exact_recurrence.ipynb"
-    if not source.exists():
-        raise KaggleBackendError("generated exact-recurrence Kaggle notebook is missing")
     scientific = request["scientific"]
-    notebook = json.loads(source.read_text(encoding="utf-8"))
+    notebook = build_notebook(root)
     embedded_request = json.dumps(request, sort_keys=True)
     request_cell = {
         "cell_type": "code",
@@ -114,7 +144,7 @@ def _copy_submission_notebook(root: Path, stage: Path, request: Mapping[str, Any
     )
     run_cell["source"] = [
         "%run /kaggle/working/kaggle_exact_recurrence_probe.py "
-        f"--workdir /kaggle/working/flybrain-exact-recurrence --duration-s {int(scientific['duration_s'])} "
+        f"--skip-install --workdir /kaggle/working/flybrain-exact-recurrence --duration-s {int(scientific['duration_s'])} "
         f"--seed {int(scientific['seed'])} --request-manifest /kaggle/working/request-manifest.json\n"
     ]
     notebook["cells"].append(
@@ -147,6 +177,7 @@ def _copy_submission_notebook(root: Path, stage: Path, request: Mapping[str, Any
         "is_private": True,
         "enable_gpu": True,
         "enable_internet": True,
+        "machine_shape": "NvidiaTeslaP100",
     }
     write_json_atomic(stage / "kernel-metadata.json", metadata)
 
@@ -324,7 +355,7 @@ def validate_download(
 def _status_text(status: object) -> str:
     if isinstance(status, Mapping):
         return str(status.get("status") or status.get("state") or status).lower()
-    return str(status).lower()
+    return str(getattr(status, 'status', None) or getattr(status, 'state', None) or status).lower()
 
 
 def run_batch(
@@ -390,7 +421,10 @@ def run_batch(
     progress({"state": "downloading", "execution_stage": "download", "progress": {"kind": "indeterminate", "simulated_s": duration_s, "target_s": duration_s}})
     for attempt in range(MAX_TRANSPORT_RETRIES):
         try:
-            api.kernels_output(_kernel_slug(), path=str(download), quiet=True)
+            # Fetch scientific artifacts only; upstream clones and raw datasets
+            # in /kaggle/working are not needed for validation or replay.
+            api.kernels_output(_kernel_slug(), path=str(download), quiet=True, page_size=200,
+                file_pattern=r"(?:^|/)(?:exact-recurrence-(?:report\.json|spikes\.parquet|timings\.csv)|job-result\.json|cuda-equivalence\.json|request-manifest\.json)$")
             progress({"state": "validating", "execution_stage": "validation", "progress": {"kind": "determinate", "simulated_s": duration_s, "target_s": duration_s}})
             return validate_download(download, request=request)
         except KaggleBackendError:

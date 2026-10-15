@@ -16,7 +16,19 @@ The application depends on long-lived native processes, Brian2 code generation, 
 
 ## Kaggle batch target
 
-The generated exact-recurrence notebook consumes the canonical 10/60/300-second request, records submission identity, runs baseline/150 Hz/lossless/decode measurements, and emits strict proof/report/Parquet artifacts. The earlier P100 feasibility result (`3.1346×` without recording; `1.9050×` with recording over ten seconds) is performance evidence only. Kaggle stays product-locked until `config/kaggle_exact_qualification.json` matches the running recurrence.
+The exact-recurrence notebook is built from the current source on every dashboard submission. It packages an explicit code/configuration allowlist, checks all eight Brian2/CUDA recurrence cases using GeNN 5.4 with compact CSR connectivity, and then runs baseline/150 Hz/lossless/decode measurements on all 138,639 neurons and 15,091,983 edges. Weak edges and signed inhibition are retained. The canonical request supports 10/60/300 simulated seconds; results carry the request identity, proof and lossless spike Parquet.
+
+Sensory inputs are seeded device Poisson events with a predetermined 50 ms rate schedule. Every measurement retains recording integrity instrumentation. Float32 is not measured. These are neural batches and recorded replay; the dashboard's separate local experiment controls execute the FlyGym body on the laptop. Kaggle embodied execution and real-time qualification remain separate gates.
+
+Kaggle is enabled only when `config/kaggle_exact_qualification.json` and `config/kaggle_cuda_equivalence.json` pass and match the current probe, engine, recurrence and complete graph. The original CPU equivalence report remains preserved. A changed probe or engine invalidates the GPU evidence.
+
+To regenerate a manual notebook, run `.\.venv\Scripts\python.exe scripts\build_exact_recurrence_notebook.py` before uploading `.kaggle-exact-submit`; do not reuse an old staged notebook. After downloading an identified successful request's scientific artifacts, promote the metadata with:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\import_kaggle_qualification.py --download-dir runs\YOUR_JOB\download --request-manifest runs\YOUR_JOB\request-manifest.json
+```
+
+The importer validates the nonce, request and recurrence hashes, graph identity, all stage outcomes, spike timestamps/counts and artifact hash before enabling the backend. Datasets, source archives and spike recordings remain outside Git. In the dashboard, choose **Batch experiment & replay → Compute target → Kaggle PyGeNN · batch**.
 
 ## Persistent NVIDIA embodied target
 

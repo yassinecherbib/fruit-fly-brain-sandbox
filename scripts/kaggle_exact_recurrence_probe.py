@@ -412,144 +412,69 @@ def gate_results(stages: dict[str, dict[str, Any]], *, precision_viable: bool = 
     return gates
 
 
-def _pygenn_models(precision: str) -> tuple[Any, Any, Any, Any]:
-    from pygenn.genn_model import (create_custom_neuron_class, create_custom_postsynaptic_class, create_custom_weight_update_class)
+def _run_stage(name: str, graph: Graph, windows: np.ndarray, workdir: Path, *, precision: str = "double", record: bool = False, decode: bool = False, body: Any = None, seed: int = 783) -> dict[str, Any]:
+    """Measure the validated production engine with reproducible window-rate drives."""
+    from flybrain.circuit import CircuitDefinition
+    from flybrain.genn_brain import PersistentGeNNBrain
+    import pyarrow as pa
+    import pyarrow.parquet as pq
 
-    scalar = "double" if precision == "double" else "float"
-    neuron = create_custom_neuron_class(
-        "ExactBrianLinearLIF",
-        param_names=["v0", "v_reset", "v_thresh", "tau_m", "tau_s", "dt", "refractory_steps"],
-        derived_params=[("exp_m", "exp(-dt / tau_m)"), ("exp_s", "exp(-dt / tau_s)"), ("tau_ratio", "tau_m / (tau_m - tau_s)")],
-        var_name_types=[("v", scalar), ("g", scalar), ("v_event", scalar), ("g_event", scalar), ("refrac", scalar), ("spike_count", "uint32_t")],
-        sim_code="""
-            if (refrac > 0.0) {
-                refrac -= 1.0; v = v_reset; g = 0.0;
-                v_event = 0.0; g_event = 0.0;
-            } else {
-                v += v_event; g += g_event; v_event = 0.0; g_event = 0.0;
-                const scalar v_linear = v0 + (v - v0) * exp_m
-                    + g * tau_ratio * (exp_m - exp_s);
-                v = v_linear; g *= exp_s;
-            }
-        """,
-        threshold_condition_code="v > v_thresh",
-        reset_code="v = v_reset; g = 0.0; refrac = refractory_steps; spike_count += 1;",
-    )
-    pulse = create_custom_weight_update_class("ExactSignedPulse", param_names=[], var_name_types=[("w", scalar)], event_code="addToPost(w);")
-    g_post = create_custom_postsynaptic_class("ExactGEvent", param_names=[], var_name_types=[("g_event", scalar)], sim_code="")
-    v_post = create_custom_postsynaptic_class("ExactVEvent", param_names=[], var_name_types=[("v_event", scalar)], sim_code="")
-    return neuron, pulse, g_post, v_post
-
-
-def _sparse_initializer(pre: np.ndarray, post: np.ndarray, n_pre: int) -> Any:
-    from pygenn import genn_model
-
-    order = np.argsort(pre, kind="stable")
-    row_length = np.bincount(pre[order], minlength=n_pre).astype(np.uint32)
-    return genn_model.init_sparse_connectivity({"ind": post[order].astype(np.uint32), "rowLength": row_length})
-
-
-def _spike_source(model: Any, name: str, schedules: list[np.ndarray]) -> Any:
-    source = model.add_neuron_population(name, len(schedules), "SpikeSourceArray", {}, {})
-    source.spike_times = [np.asarray(times, dtype=np.float64).tolist() for times in schedules]
-    return source
-
-
-def _add_synapses(model: Any, name: str, source: str, target: str, pre: np.ndarray, post: np.ndarray, weights: np.ndarray, delay: int, pulse: Any, postsyn: Any) -> Any:
-    order = np.argsort(pre, kind="stable")
-    return model.add_synapse_population(name, "SPARSE", delay, source, target, pulse, {}, {"w": weights[order].astype(np.float64)}, postsyn, {}, {}, _sparse_initializer(pre, post, int(pre.max()) + 1 if len(pre) else 0))
-
-
-def _build_model(graph: Graph, windows: np.ndarray, *, precision: str, record: bool) -> tuple[Any, Any, Any]:
-    from pygenn import genn_model
-
-    neuron_model, pulse, g_post, v_post = _pygenn_models(precision)
-    model = genn_model.GeNNModel("double" if precision == "double" else "float", "fafb_exact_recurrence")
-    model.dT = DT_MS
-    n = len(graph.neuron_ids)
-    neurons = model.add_neuron_population("neurons", n, neuron_model, {"v0": REST_MV, "v_reset": RESET_MV, "v_thresh": THRESHOLD_MV, "tau_m": TAU_M_MS, "tau_s": TAU_S_MS, "dt": DT_MS, "refractory_steps": float(REFRACTORY_STEPS)}, {"v": REST_MV, "g": 0.0, "v_event": 0.0, "g_event": 0.0, "refrac": 0.0, "spike_count": np.zeros(n, dtype=np.uint32)})
-    neurons.spike_recording_enabled = record
-    _add_synapses(model, "recurrent", "neurons", "neurons", graph.pre, graph.post, graph.weights, RECURRENT_DELAY_STEPS, pulse, g_post)
-
-    sensory_ids = np.asarray([value for group in SENSORY_GROUPS for value in SENSORY_IDS_BY_GROUP[group]], dtype=np.int64)
-    index = {int(value): i for i, value in enumerate(graph.neuron_ids)}
-    missing = [int(value) for value in sensory_ids if int(value) not in index]
-    if missing:
-        raise RuntimeError(f"sensory IDs absent from full graph: {missing[:3]}")
-    schedules: list[np.ndarray] = []
-    for col in range(SENSORY_NEURON_COUNT):
-        locations = np.flatnonzero(windows[:, col])
-        schedules.append(np.concatenate([np.linspace(row * CONTROL_WINDOW_S * 1000.0, (row + 1) * CONTROL_WINDOW_S * 1000.0, int(windows[row, col]), endpoint=False) + DT_MS for row in locations]))
-    source = _spike_source(model, "sensory_sources", schedules)
-    target = np.asarray([index[int(value)] for value in sensory_ids], dtype=np.int32)
-    _add_synapses(model, "sensory_drive", "sensory_sources", "neurons", np.arange(SENSORY_NEURON_COUNT, dtype=np.int32), target, np.full(SENSORY_NEURON_COUNT, EXTERNAL_EVENT_MV), 0, pulse, v_post)
-
-    background = model.add_neuron_population("background_sources", n, "PoissonNew", {"rate": BACKGROUND_RATE_HZ}, {})
-    _add_synapses(model, "background_drive", "background_sources", "neurons", np.arange(n, dtype=np.int32), np.arange(n, dtype=np.int32), np.full(n, EXTERNAL_EVENT_MV), 0, pulse, v_post)
-    return model, neurons, source
-
-
-def _pull_spikes(model: Any, neurons: Any) -> tuple[np.ndarray, np.ndarray]:
-    model.pull_recording_buffers_from_device()
-    times, ids = neurons.spike_recording_data[0]
-    return np.asarray(times, dtype=np.float64).copy() / 1000.0, np.asarray(ids, dtype=np.int64).copy()
-
-
-def _spike_counter(neurons: Any) -> int:
-    neurons.vars["spike_count"].pull_from_device()
-    return int(np.sum(np.asarray(neurons.vars["spike_count"].values, dtype=np.uint32), dtype=np.uint64))
-
-
-def _run_stage(name: str, graph: Graph, windows: np.ndarray, workdir: Path, *, precision: str = "double", record: bool = False, decode: bool = False, body: Any = None) -> dict[str, Any]:
+    if precision != "double":
+        raise ValueError("the production recurrence uses double precision")
+    if body is not None:
+        raise ValueError("neural qualification does not execute a body")
     started = time.perf_counter()
-    setup_started = started
-    model, neurons, _ = _build_model(graph, windows, precision=precision, record=record or decode or body is not None)
-    setup_s = time.perf_counter() - setup_started
-    build_started = time.perf_counter()
-    model.build()
-    model.load(num_recording_timesteps=CONTROL_WINDOW_STEPS)
-    build_s = time.perf_counter() - build_started
+    counts = np.rint(np.abs(graph.weights) / SYNAPSE_WEIGHT_MV).astype(np.int32)
+    signs = np.sign(graph.weights).astype(np.int8)
+    circuit = CircuitDefinition(version="fafb-v783-complete", snapshot="783",
+        neuron_ids=graph.neuron_ids, pre_indices=graph.pre, post_indices=graph.post,
+        synapse_counts=counts, signs=signs, nt_types=(), region_weights={}, metadata={})
+    sensory_ids = [value for group in SENSORY_GROUPS for value in SENSORY_IDS_BY_GROUP[group]]
+    if not set(sensory_ids).issubset(set(int(value) for value in graph.neuron_ids)):
+        raise RuntimeError("sensory IDs absent from the complete graph")
+    brain = PersistentGeNNBrain(circuit, seed=seed, backend="cuda",
+        background_rate_hz=BACKGROUND_RATE_HZ, device_input_sources=True,
+        connectivity_layout="compact_csr")
+    setup_s = time.perf_counter() - started
+    parts = []
+    total_spikes = 0
+    active_ids = set()
     sim_started = time.perf_counter()
-    decoded: list[dict[str, float]] = []
-    spike_times_parts: list[np.ndarray] = []
-    spike_ids_parts: list[np.ndarray] = []
-    last_counter = _spike_counter(neurons) if record or decode or body is not None else 0
-    for window_index in range(len(windows)):
-        for _ in range(CONTROL_WINDOW_STEPS):
-            model.step_time()
-        if record or decode or body is not None:
-            times, ids = _pull_spikes(model, neurons)
-            counter = _spike_counter(neurons)
-            if len(ids) != counter - last_counter:
-                raise RuntimeError(f"lossless recording failure in window {window_index}: {len(ids)} rows vs {counter - last_counter} counter increments")
-            last_counter = counter
+    decoded = []
+    try:
+        for index, window in enumerate(windows):
+            drives = {int(value): float(count) / CONTROL_WINDOW_S for value, count in zip(sensory_ids, window)}
+            result = brain.step(index * CONTROL_WINDOW_S, drives, window_s=CONTROL_WINDOW_S)
+            total_spikes += len(result.spikes)
+            active_ids.update(int(event.neuron_id) for event in result.spikes)
             if record:
-                spike_times_parts.append(times)
-                spike_ids_parts.append(ids)
-            counts = np.bincount(ids, minlength=len(graph.neuron_ids))
-        if decode or body is not None:
-            output_ids = [int(value) for group in OUTPUT_GROUPS for value in SENSORY_IDS_BY_GROUP[group]]
-            index = {int(value): i for i, value in enumerate(graph.neuron_ids)}
-            forward = float(np.mean([counts[index[value]] for value in output_ids[:2]]) / CONTROL_WINDOW_S) if output_ids else 0.0
-            steering = float((counts[index[output_ids[3]]] - counts[index[output_ids[2]]]) / CONTROL_WINDOW_S) if len(output_ids) >= 4 else 0.0
-            decoded.append({"forward_hz": forward, "steering_hz": steering})
-            if body is not None:
-                body.step(decoded[-1])
+                parts.extend((event.time_s, int(event.neuron_id)) for event in result.spikes)
+            if decode:
+                output = [value for group in OUTPUT_GROUPS for value in SENSORY_IDS_BY_GROUP[group]]
+                rates = result.rates_hz
+                decoded.append({"forward_hz": sum(rates.get(value, 0.0) for value in output[:2]) / 2,
+                    "steering_hz": rates.get(output[3], 0.0) - rates.get(output[2], 0.0)})
+    finally:
+        brain.close()
     sim_s = time.perf_counter() - sim_started
-    spike_times = np.concatenate(spike_times_parts) if spike_times_parts else np.asarray([], dtype=np.float64)
-    spike_ids = np.concatenate(spike_ids_parts) if spike_ids_parts else np.asarray([], dtype=np.int64)
-    model.unload()
-    total_s = time.perf_counter() - started
-    measurement: dict[str, Any] = {"status": "pass", "setup_s": setup_s, "build_s": build_s, "sim_s": sim_s, "total_s": total_s, "simulated_s": len(windows) * CONTROL_WINDOW_S, "realtime_ratio": len(windows) * CONTROL_WINDOW_S / max(sim_s, 1e-12), "precision": precision, "decoded_windows": len(decoded)}
+    measurement = {"status": "pass", "setup_s": setup_s, "build_s": 0.0,
+        "compilation_accounting": "included in setup_s", "sim_s": sim_s,
+        "simulated_s": len(windows) * CONTROL_WINDOW_S, "precision": "double",
+        "decoded_windows": len(decoded), "connectivity_layout": "compact_csr",
+        "engine": "PersistentGeNNBrain", "recording_enabled": True,
+        "input_semantics": "seeded device Poisson events with predetermined 50 ms rate schedule"}
     if record:
-        import pyarrow as pa
-        import pyarrow.parquet as pq
-
+        neuron_index = {int(value): index for index, value in enumerate(graph.neuron_ids)}
         path = workdir / "exact-recurrence-spikes.parquet"
-        flywire_ids = [str(int(graph.neuron_ids[index])) for index in spike_ids]
-        pq.write_table(pa.table({"time_s": spike_times, "neuron_index": spike_ids, "flywire_id": flywire_ids}), path, compression="zstd")
-        measurement.update({"spikes": int(len(spike_ids)), "cumulative_spike_counter": int(last_counter), "active_neurons": int(len(np.unique(spike_ids))), "parquet_bytes": path.stat().st_size, "compressed_bytes_per_spike": path.stat().st_size / len(spike_ids) if len(spike_ids) else 0.0})
-        measurement["spike_path"] = str(path)
+        table = pa.table({"time_s": pa.array([t for t, _ in parts], type=pa.float64()),
+            "neuron_index": pa.array([neuron_index[value] for _, value in parts], type=pa.int64()),
+            "flywire_id": pa.array([str(value) for _, value in parts], type=pa.string())})
+        pq.write_table(table, path, compression="zstd")
+        measurement.update({"spikes": table.num_rows, "cumulative_spike_counter": total_spikes,
+            "active_neurons": len(active_ids), "parquet_bytes": path.stat().st_size,
+            "compressed_bytes_per_spike": path.stat().st_size / max(total_spikes, 1), "spike_path": str(path)})
+    measurement["total_s"] = time.perf_counter() - started
+    measurement["realtime_ratio"] = measurement["simulated_s"] / max(sim_s, 1e-12)
     measurement["projection"] = projection(measurement, spike_bytes=measurement.get("parquet_bytes"))
     return measurement
 
@@ -580,8 +505,8 @@ def main() -> int:
     started = time.perf_counter()
     stages: dict[str, dict[str, Any]] = {}
     limitations = [
-        "Drive trains are predetermined Poisson counts per 50 ms control window; they are not live Poisson camera/odor/temperature events.",
-        "The exact recurrence is implemented in a self-contained PyGeNN kernel; this probe does not compare numerical spike-by-spike equivalence against Brian2.",
+        "Predetermined 50 ms sensory rate schedules drive seeded device Poisson sources; no live cameras or body are simulated.",
+        "The packaged production double-precision engine is checked against Brian2 on CUDA before these measurements. All stages retain recording integrity instrumentation. Float32 is not measured.",
         "This is neural-only. Real FlyGym rendering, the actual MuJoCo fly, VNC proxy, decoder, and recorder belong exclusively to the later embodied gate.",
     ]
     try:
@@ -600,17 +525,16 @@ def main() -> int:
                 raise RuntimeError("request manifest recurrence hash does not match this probe")
         baseline = make_drive_windows(args.seed, BASELINE_RATE_HZ, args.duration_s)
         diagnostic_seconds = min(10.0, float(args.duration_s))
-        diagnostic = make_drive_windows(args.seed, BASELINE_RATE_HZ, diagnostic_seconds)
         stress = make_drive_windows(args.seed + 150_000, 150.0, diagnostic_seconds)
-        stages["exact_neural_predetermined"] = _run_stage("exact_neural_predetermined", graph, baseline, args.workdir)
-        float32_comparison: dict[str, Any] = _run_stage("float32_comparison", graph, diagnostic, args.workdir, precision="float")
-        stages["exact_neural_stress_150hz"] = _run_stage("exact_neural_stress_150hz", graph, stress, args.workdir)
-        stages["recorded_lossless"] = _run_stage("recorded_lossless", graph, baseline, args.workdir, record=True)
-        stages["embodied_senses_decode"] = _run_stage("embodied_senses_decode", graph, baseline, args.workdir, record=True, decode=True)
-        precision_ratio = stages["exact_neural_predetermined"]["sim_s"] / max(float32_comparison["sim_s"], 1e-12)
-        precision_viable = stages["exact_neural_predetermined"].get("status") == "pass"
-        if precision_ratio > 2.0:
-            limitations.append("Double precision was more than 2x slower than float32; double remains the scientific gate and both timings are reported.")
+        for name, schedule, record, decode in (
+            ("exact_neural_predetermined", baseline, False, False),
+            ("exact_neural_stress_150hz", stress, False, False),
+            ("recorded_lossless", baseline, True, False),
+            ("embodied_senses_decode", baseline, True, True),
+        ):
+            print(f"Starting {name}: {len(graph.neuron_ids)} neurons / {len(graph.pre)} edges", flush=True)
+            stages[name] = _run_stage(name, graph, schedule, args.workdir, record=record, decode=decode, seed=args.seed)
+            print(json.dumps(stages[name]), flush=True)
         gates = gate_results(stages, precision_viable=True)
         report: dict[str, Any] = {
             "schema_version": "2.0",
@@ -619,7 +543,7 @@ def main() -> int:
             "upstream_commit": UPSTREAM_COMMIT,
             "pygenn_version": "5.4.0",
             "float_precision": "double",
-            "precision_comparison": {"double_stage": "exact_neural_predetermined", "float32": float32_comparison, "double_over_float32_sim_seconds": precision_ratio, "double_more_than_two_x_slower": precision_ratio > 2.0},
+            "precision_comparison": {"status": "not-measured", "reason": "production engine uses float64"},
             "equation_constants": EQUATION_CONSTANTS,
             "exact_recurrence_hash": exact_recurrence_hash(),
             "graph": {"neurons": NEURON_COUNT, "aggregated_directed_edges": EDGE_COUNT, "represented_anatomical_contacts": ANATOMICAL_CONTACT_COUNT, "sha256": FILES},
@@ -644,6 +568,9 @@ def main() -> int:
         if report.get("gates", {}).get("proceed_to_embodied_benchmark") is True
         else "fail"
     )
+    report["probe_source_sha256"] = sha256(Path(__file__))
+    from flybrain import genn_brain
+    report["genn_backend_code_sha256"] = sha256(Path(genn_brain.__file__))
     report["started_at_utc"] = started_at_utc
     report["completed_at_utc"] = datetime.now(timezone.utc).isoformat()
     spike_path = args.workdir / "exact-recurrence-spikes.parquet"

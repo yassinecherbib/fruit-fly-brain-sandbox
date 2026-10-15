@@ -14,7 +14,7 @@ The application intentionally has very few application-specific environment vari
 | `FLYBRAIN_PYTHON314_DEV_ROOT` | No | `setup-python.ps1` | Matching root containing `Include\Python.h` and `libs\python314.lib`. | `C:\Python314` |
 | `FLYBRAIN_PYTHON312` | No | `setup_genn_venv.ps1` | Explicit Python 3.12 executable for PyGeNN. | `C:\Python312\python.exe` |
 | `-WheelCache` PowerShell parameter | No | `setup-python.ps1` | Installs the lock without network access from a predownloaded wheel directory. | `D:\wheel-cache\py314` |
-| `FLYBRAIN_KAGGLE_KERNEL` | No | Kaggle backend | Private kernel slug used for submit/status/download. | `account/flybrain-exact-recurrence` |
+| `FLYBRAIN_KAGGLE_KERNEL` | No | Kaggle backend | Private kernel slug used for submit/status/download; defaults to this project's `yassinepg1/fafb-v783-exact-recurrence`. | `account/your-private-kernel` |
 | `FLYBRAIN_PERSISTENT_RUNNER_URL` | For persistent jobs | Persistent client | HTTPS base URL of the provisioned GPU worker. | `https://gpu.example.org` |
 | `FLYBRAIN_PERSISTENT_RUNNER_TOKEN` | For persistent jobs | Persistent client | Bearer token; never committed or logged. | `<secret>` |
 | `FLYBRAIN_RUNNER_TOKEN` | On GPU host | Persistent service | Server-side bearer token. | `<same secret>` |
