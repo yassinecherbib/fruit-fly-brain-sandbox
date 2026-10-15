@@ -1,0 +1,208 @@
+{
+  "artifacts": {
+    "spikes_sha256": "f8a2d81347a3254c1dbbda9d3697fd595aa5c882b2aca9c35c9b5bdfe22c64d5"
+  },
+  "completed_at_utc": "2026-10-15T23:12:39.235835+00:00",
+  "equation_constants": {
+    "background_rate_hz": 2.0,
+    "boundary_state_phase": "post_integration_pre_synaptic_delivery",
+    "control_window_ms": 50.0,
+    "dt_ms": 0.1,
+    "external_event_mv": 68.75,
+    "precision": "float64",
+    "recurrent_delay_ms": 1.8,
+    "recurrent_delay_steps": 18,
+    "refractory_input_policy": "discard",
+    "refractory_ms": 2.2,
+    "refractory_steps": 22,
+    "reset_mv": -52.0,
+    "rest_mv": -52.0,
+    "synapse_weight_mv_per_count": 0.275,
+    "tau_m_ms": 20.0,
+    "tau_s_ms": 5.0,
+    "threshold_mv": -45.0
+  },
+  "exact_recurrence_hash": "65fe5254d92daa4bcca152e655012d237f48e0b63322eb9bb253b92d117ce90f",
+  "float_precision": "double",
+  "gates": {
+    "compile_and_full_graph_load": true,
+    "double_precision_viable": true,
+    "proceed_to_embodied_benchmark": true,
+    "session_viable": true,
+    "storage_viable": true,
+    "weekly_quota_viable": true
+  },
+  "genn_backend_code_sha256": "01ffb4e740fff60a9c9fd50ea77f691e3467fce328767a2be4c2b9d19f94038e",
+  "graph": {
+    "aggregated_directed_edges": 15091983,
+    "neurons": 138639,
+    "represented_anatomical_contacts": 54492922,
+    "sha256": {
+      "data/2025_Completeness_783.csv": "52b0ac6094cd32c546f8d4c341e094376f48f4e791f8db9b166de5dff8199ea4",
+      "data/2025_Connectivity_783.parquet": "efeb23fb99098e9c390f6869969b2a121a2ee92c833cfc45ecb2c1d8e1af0347"
+    }
+  },
+  "hardware": {
+    "cuda_path": "/usr/local/cuda-12.8",
+    "gpp": "g++ (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0\nCopyright (C) 2021 Free Software Foundation, Inc.\nThis is free software; see the source for copying conditions.  There is NO\nwarranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.",
+    "nvcc": "nvcc: NVIDIA (R) Cuda compiler driver\nCopyright (c) 2005-2025 NVIDIA Corporation\nBuilt on Fri_Feb_21_20:23:50_PST_2025\nCuda compilation tools, release 12.8, V12.8.93\nBuild cuda_12.8.r12.8/compiler.35583870_0",
+    "nvidia_smi": "Thu Oct 15 23:12:39 2026       \n+-----------------------------------------------------------------------------------------+\n| NVIDIA-SMI 580.178.04             Driver Version: 580.178.04     CUDA Version: 13.0     |\n+-----------------------------------------+------------------------+----------------------+\n| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |\n| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |\n|                                         |                        |               MIG M. |\n|=========================================+========================+======================|\n|   0  Tesla T4                       Off |   00000000:00:04.0 Off |                    0 |\n| N/A   74C    P0             32W /   70W |     105MiB /  15360MiB |      0%      Default |\n|                                         |                        |                  N/A |\n+-----------------------------------------+------------------------+----------------------+\n|   1  Tesla T4                       Off |   00000000:00:05.0 Off |                    0 |\n| N/A   44C    P8             12W /   70W |       3MiB /  15360MiB |      0%      Default |\n|                                         |                        |                  N/A |\n+-----------------------------------------+------------------------+----------------------+\n\n+-----------------------------------------------------------------------------------------+\n| Processes:                                                                              |\n|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |\n|        ID   ID                                                               Usage      |\n|=========================================================================================|\n|    0   N/A  N/A              23      C   /usr/bin/python3                        102MiB |\n+-----------------------------------------------------------------------------------------+",
+    "platform": "Linux-6.18.48+-x86_64-with-glibc2.35",
+    "python": "3.12.13 (main, Mar  4 2026, 09:23:07) [GCC 11.4.0]"
+  },
+  "job_id": "kaggle-repair-8c25b956414f",
+  "limitations": [
+    "Predetermined 50 ms sensory rate schedules drive seeded device Poisson sources; no live cameras or body are simulated.",
+    "The packaged production double-precision engine is checked against Brian2 on CUDA before these measurements. All stages retain recording integrity instrumentation. Float32 is not measured.",
+    "This is neural-only. Real FlyGym rendering, the actual MuJoCo fly, VNC proxy, decoder, and recorder belong exclusively to the later embodied gate."
+  ],
+  "nonce": "33293328da8d47e78e7b3efb581a359b",
+  "precision_comparison": {
+    "reason": "production engine uses float64",
+    "status": "not-measured"
+  },
+  "probe_source_sha256": "7cfba9fde0a87e13826ee5838b0ebb2a0d3179bfaf25bac0352d3fd02f4a7b87",
+  "probe_wall_seconds": 679.7697350980002,
+  "purpose": "Benchmark the application's exact Brian2 linear LIF recurrence in PyGeNN 5.4.0 on a free P100, staged toward the embodied loop.",
+  "pygenn_version": "5.4.0",
+  "request_hash": "fcb65b8d69b940b1548b36d4dad5f0d36f7d46604a2c2be9de2b4b4f86a6f980",
+  "requested_duration_s": 10,
+  "result": "pass",
+  "schema_version": "2.0",
+  "seed": 7,
+  "sensory_populations": {
+    "counts": {
+      "DNa02": 2,
+      "DNp09": 2,
+      "LC4": 104,
+      "ORN": 68,
+      "VP2": 7,
+      "VP3": 9
+    },
+    "output_neuron_count": 4,
+    "sensory_neuron_count": 188
+  },
+  "stages": {
+    "embodied_senses_decode": {
+      "active_neurons": 138621,
+      "build_s": 0.0,
+      "compilation_accounting": "included in setup_s",
+      "compressed_bytes_per_spike": 6.67679835272324,
+      "connectivity_layout": "compact_csr",
+      "cumulative_spike_counter": 7694639,
+      "decoded_windows": 200,
+      "engine": "PersistentGeNNBrain",
+      "input_semantics": "seeded device Poisson events with predetermined 50 ms rate schedule",
+      "parquet_bytes": 51375553,
+      "precision": "double",
+      "projection": {
+        "fits_safe_ten_hour_session": true,
+        "fits_safe_twenty_four_hour_week": true,
+        "fits_sixteen_gib_spike_budget": true,
+        "measured_realtime_ratio": 0.06557932658822603,
+        "measured_simulated_s": 10.0,
+        "measured_spike_bytes": 51375553,
+        "projected_run_s": 4776.375508161002,
+        "projected_spike_gib": 1.4354163687676191,
+        "projected_wall_hours_one_seed": 1.3267709744891671,
+        "projected_wall_hours_three_seeds": 3.980312923467501
+      },
+      "realtime_ratio": 0.06557932658822603,
+      "recording_enabled": true,
+      "setup_s": 16.79442290099996,
+      "sim_s": 152.48707969800012,
+      "simulated_s": 10.0,
+      "spike_path": "/kaggle/working/flybrain-exact-recurrence/exact-recurrence-spikes.parquet",
+      "spikes": 7694639,
+      "status": "pass",
+      "total_s": 175.44712574300002
+    },
+    "exact_neural_predetermined": {
+      "build_s": 0.0,
+      "compilation_accounting": "included in setup_s",
+      "connectivity_layout": "compact_csr",
+      "decoded_windows": 0,
+      "engine": "PersistentGeNNBrain",
+      "input_semantics": "seeded device Poisson events with predetermined 50 ms rate schedule",
+      "precision": "double",
+      "projection": {
+        "fits_safe_ten_hour_session": true,
+        "fits_safe_twenty_four_hour_week": true,
+        "measured_realtime_ratio": 0.0727799116680405,
+        "measured_simulated_s": 10.0,
+        "projected_run_s": 4138.240885507999,
+        "projected_wall_hours_one_seed": 1.1495113570855553,
+        "projected_wall_hours_three_seeds": 3.4485340712566663
+      },
+      "realtime_ratio": 0.0727799116680405,
+      "recording_enabled": true,
+      "setup_s": 16.224025358000063,
+      "sim_s": 137.40055148199986,
+      "simulated_s": 10.0,
+      "status": "pass",
+      "total_s": 153.62458736300005
+    },
+    "exact_neural_stress_150hz": {
+      "build_s": 0.0,
+      "compilation_accounting": "included in setup_s",
+      "connectivity_layout": "compact_csr",
+      "decoded_windows": 0,
+      "engine": "PersistentGeNNBrain",
+      "input_semantics": "seeded device Poisson events with predetermined 50 ms rate schedule",
+      "precision": "double",
+      "projection": {
+        "fits_safe_ten_hour_session": true,
+        "fits_safe_twenty_four_hour_week": true,
+        "measured_realtime_ratio": 0.06974626273189669,
+        "measured_simulated_s": 10.0,
+        "projected_run_s": 4317.2365881310025,
+        "projected_wall_hours_one_seed": 1.1992323855919451,
+        "projected_wall_hours_three_seeds": 3.597697156775835
+      },
+      "realtime_ratio": 0.06974626273189669,
+      "recording_enabled": true,
+      "setup_s": 15.930547531000002,
+      "sim_s": 143.3768578889999,
+      "simulated_s": 10.0,
+      "status": "pass",
+      "total_s": 159.30741555100008
+    },
+    "recorded_lossless": {
+      "active_neurons": 138621,
+      "build_s": 0.0,
+      "compilation_accounting": "included in setup_s",
+      "compressed_bytes_per_spike": 6.67679835272324,
+      "connectivity_layout": "compact_csr",
+      "cumulative_spike_counter": 7694639,
+      "decoded_windows": 0,
+      "engine": "PersistentGeNNBrain",
+      "input_semantics": "seeded device Poisson events with predetermined 50 ms rate schedule",
+      "parquet_bytes": 51375553,
+      "precision": "double",
+      "projection": {
+        "fits_safe_ten_hour_session": true,
+        "fits_safe_twenty_four_hour_week": true,
+        "fits_sixteen_gib_spike_budget": true,
+        "measured_realtime_ratio": 0.06476669494137755,
+        "measured_simulated_s": 10.0,
+        "measured_spike_bytes": 51375553,
+        "projected_run_s": 4851.247873165999,
+        "projected_spike_gib": 1.4354163687676191,
+        "projected_wall_hours_one_seed": 1.3475688536572221,
+        "projected_wall_hours_three_seeds": 4.042706560971666
+      },
+      "realtime_ratio": 0.06476669494137755,
+      "recording_enabled": true,
+      "setup_s": 16.275305665999895,
+      "sim_s": 154.40034432900006,
+      "simulated_s": 10.0,
+      "spike_path": "/kaggle/working/flybrain-exact-recurrence/exact-recurrence-spikes.parquet",
+      "spikes": 7694639,
+      "status": "pass",
+      "total_s": 177.44105791599986
+    }
+  },
+  "started_at_utc": "2026-10-15T23:01:19.465764+00:00",
+  "upstream_commit": "680b7b3d8d1134bf3cbd289b892cf5d37f097d34",
+  "upstream_repository": "https://github.com/eonsystemspbc/fly-brain.git"
+}

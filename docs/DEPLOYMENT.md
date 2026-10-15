@@ -30,6 +30,8 @@ To regenerate a manual notebook, run `.\.venv\Scripts\python.exe scripts\build_e
 
 The importer validates the nonce, request and recurrence hashes, graph identity, all stage outcomes, spike timestamps/counts and artifact hash before enabling the backend. Datasets, source archives and spike recordings remain outside Git. In the dashboard, choose **Batch experiment & replay → Compute target → Kaggle PyGeNN · batch**.
 
+The 16 October 2026 repair run passed all eight CUDA equivalence cases and all four complete-graph stages. Its seed-7 ten-second recording contains 7,694,639 spikes (51,375,553-byte spike Parquet), validated locally against the submitted nonce, request and artifact hash. Reports are preserved in `config/kaggle_cuda_equivalence.json` and `config/kaggle_exact_qualification.json`; recordings stay in ignored `runs/`. The measured neural loop including host spike readout ran at about 0.07 simulated seconds per wall second. This is recorded batch evidence, not real-time qualification.
+
 ## Persistent NVIDIA embodied target
 
 `deploy/persistent-runner/Dockerfile` and `compose.yaml` package the same production batch runner behind a single-worker authenticated FastAPI service. The host must provide NVIDIA Container Toolkit, CUDA-compatible hardware with at least 16 GiB VRAM, EGL, a persistent jobs volume, and the complete circuit mounted read-only.

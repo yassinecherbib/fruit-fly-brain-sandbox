@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -102,7 +103,10 @@ def _qualified_gpu_report(root: Path, report: Mapping[str, Any] | None = None, g
         return (
             report.get('result') == gpu.get('result') == 'pass'
             and report.get('exact_recurrence_hash') == gpu.get('exact_recurrence_hash') == manifest_hash()
-            and report.get('probe_source_sha256') == file_sha256(root / 'scripts/kaggle_exact_recurrence_probe.py')
+            # The notebook embeds text and writes LF on Linux; compare the
+            # same normalized source across Windows Git line-ending settings.
+            and report.get('probe_source_sha256') == hashlib.sha256(
+                (root / 'scripts/kaggle_exact_recurrence_probe.py').read_text(encoding='utf-8').encode('utf-8')).hexdigest()
             and report.get('genn_backend_code_sha256') == gpu.get('artifacts', {}).get('genn_backend_code_sha256') == engine_hash
             and canonical_hash(gpu) == digest
             and gpu.get('environment', {}).get('genn_backend') == 'cuda'
@@ -423,8 +427,14 @@ def run_batch(
         try:
             # Fetch scientific artifacts only; upstream clones and raw datasets
             # in /kaggle/working are not needed for validation or replay.
-            api.kernels_output(_kernel_slug(), path=str(download), quiet=True, page_size=200,
-                file_pattern=r"(?:^|/)(?:exact-recurrence-(?:report\.json|spikes\.parquet|timings\.csv)|job-result\.json|cuda-equivalence\.json|request-manifest\.json)$")
+            try:
+                api.kernels_output(_kernel_slug(), path=str(download), quiet=True, page_size=200,
+                    file_pattern=r"(?:^|/)(?:exact-recurrence-(?:report\.json|spikes\.parquet|timings\.csv)|job-result\.json|cuda-equivalence\.json|request-manifest\.json)$")
+            except UnicodeEncodeError:
+                # Kaggle's SDK writes an optional text log using Windows'
+                # legacy encoding after downloading the binary artifacts.
+                # Mandatory files must still pass all scientific checks below.
+                pass
             progress({"state": "validating", "execution_stage": "validation", "progress": {"kind": "determinate", "simulated_s": duration_s, "target_s": duration_s}})
             return validate_download(download, request=request)
         except KaggleBackendError:

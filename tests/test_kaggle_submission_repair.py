@@ -1,4 +1,5 @@
 import ast
+import hashlib
 import base64
 import io
 import json
@@ -93,7 +94,10 @@ def test_kaggle_unlock_requires_current_gpu_evidence(tmp_path, monkeypatch):
     (config / 'kaggle_exact_qualification.json').write_text(json.dumps(basic))
     assert not kaggle_backend.availability(tmp_path)['verified']
     backend_hash = file_sha256(tmp_path / 'src/flybrain/genn_brain.py')
-    qualification = {**basic, 'probe_source_sha256': file_sha256(tmp_path / 'scripts/kaggle_exact_recurrence_probe.py'),
+    # Notebook text is normalized to LF when written on Kaggle/Linux.
+    probe_path = tmp_path / 'scripts/kaggle_exact_recurrence_probe.py'
+    probe_path.write_bytes(probe_path.read_text().replace('\n', '\r\n').encode())
+    qualification = {**basic, 'probe_source_sha256': hashlib.sha256(probe_path.read_text().encode()).hexdigest(),
         'genn_backend_code_sha256': backend_hash,
         'graph': {'neurons': 138639, 'aggregated_directed_edges': 15091983},
         'gates': {'proceed_to_embodied_benchmark': True},
@@ -108,3 +112,22 @@ def test_kaggle_unlock_requires_current_gpu_evidence(tmp_path, monkeypatch):
     assert kaggle_backend.availability(tmp_path)['verified']
     (tmp_path / 'src/flybrain/genn_brain.py').write_text('changed engine')
     assert not kaggle_backend.availability(tmp_path)['verified']
+
+
+def test_sdk_optional_log_encoding_error_still_validates_scientific_files(tmp_path, monkeypatch):
+    calls = []
+    def output(kernel, path, **kwargs):
+        calls.append(kernel)
+        (Path(path) / 'downloaded-proof.json').write_text('{}')
+        raise UnicodeEncodeError('charmap', '\u2192', 0, 1, 'optional SDK text log')
+    api = SimpleNamespace(kernels_status=lambda kernel: {'status': 'complete'}, kernels_output=output)
+    monkeypatch.setattr(kaggle_backend, '_api', lambda: api)
+    monkeypatch.setattr(kaggle_backend.time, 'sleep', lambda seconds: None)
+    def validate(path, **kwargs):
+        assert (path / 'downloaded-proof.json').is_file()
+        return 'validated-scientific-output'
+    monkeypatch.setattr(kaggle_backend, 'validate_download', validate)
+    result = kaggle_backend.run_batch(ROOT, tmp_path,
+        request={'scientific': {'duration_s': 10}}, progress=lambda event: None, resume=True)
+    assert result == 'validated-scientific-output'
+    assert len(calls) == 1
